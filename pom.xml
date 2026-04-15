@@ -14,8 +14,8 @@
     <groupId>com.portfolio</groupId>
     <artifactId>fraud-decision-engine</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>fraud-decision-engine</name>
-    <description>Local-first fraud decision engine for portfolio use</description>
+    <name>Fraud Decision Engine</name>
+    <description>Local-first fraud decision engine with a modern SaaS dashboard, dynamic decision flows, and observability-ready backend design</description>
 
     <properties>
         <java.version>21</java.version>

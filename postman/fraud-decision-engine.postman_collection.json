@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "2ad52f91-04af-4d2a-a272-6a40c6e67756",
     "name": "Fraud Decision Engine",
-    "description": "Local-first collection for evaluating transactions, querying decisions, inspecting outbox events, and checking operational endpoints.",
+    "description": "Portfolio-ready collection for exploring the local dashboard, API metadata, fraud evaluations, idempotent replay, configuration, outbox events, and observability endpoints.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,7 +12,7 @@
     },
     {
       "key": "transactionId",
-      "value": "tx-1001"
+      "value": "tx-demo-1001"
     },
     {
       "key": "eventId",
@@ -21,218 +21,381 @@
   ],
   "item": [
     {
-      "name": "Evaluate Transaction",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-Correlation-Id",
-            "value": "postman-demo-001"
+      "name": "Getting Started",
+      "item": [
+        {
+          "name": "Open Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            },
+            "description": "Loads the built-in modern SaaS dashboard served by Spring Boot."
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"userId\": \"user-55\",\n  \"amount\": 250000,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-888\",\n  \"ipAddress\": \"192.168.0.10\"\n}"
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "evaluate"
-          ]
-        },
-        "description": "Creates a real-time fraud evaluation and returns the final decision."
-      }
-    },
-    {
-      "name": "Evaluate ATA Transaction",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-Correlation-Id",
-            "value": "postman-ata-001"
+        {
+          "name": "API Info",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "info"
+              ]
+            },
+            "description": "Returns project metadata, documentation pointers, core capabilities, and endpoint discovery information."
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"transactionId\": \"tx-ata-1001\",\n  \"userId\": \"user-ata\",\n  \"amount\": 1500,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-ata\",\n  \"ipAddress\": \"192.168.0.25\",\n  \"customerType\": \"ATA\",\n  \"documentFlags\": {\n    \"ATA_DOCUMENTATION\": false\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Evaluations",
+      "item": [
+        {
+          "name": "Evaluate Standard Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "postman-standard-001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"userId\": \"user-55\",\n  \"amount\": 250000,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-888\",\n  \"ipAddress\": \"192.168.0.10\",\n  \"customerType\": \"STANDARD\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "evaluate"
+              ]
+            },
+            "description": "Evaluates a standard transaction through the shared fraud rules."
+          }
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "evaluate"
-          ]
+        {
+          "name": "Replay Same Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "postman-replay-001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"userId\": \"user-55\",\n  \"amount\": 250000,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-888\",\n  \"ipAddress\": \"192.168.0.10\",\n  \"customerType\": \"STANDARD\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "evaluate"
+              ]
+            },
+            "description": "Run this after the standard evaluation to verify idempotent replay with the same transactionId and payload."
+          }
         },
-        "description": "Routes an ATA customer through the documentary branch before shared fraud rules."
-      }
-    },
-    {
-      "name": "Get Decision By Transaction Id",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/decisions/{{transactionId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "decisions",
-            "{{transactionId}}"
-          ]
-        }
-      }
-    },
-    {
-      "name": "List Decisions",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/decisions?page=0&size=20",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "decisions"
-          ],
-          "query": [
-            {
-              "key": "page",
-              "value": "0"
+        {
+          "name": "Conflict Same Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "postman-conflict-001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"userId\": \"user-55\",\n  \"amount\": 250001,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-888\",\n  \"ipAddress\": \"192.168.0.10\",\n  \"customerType\": \"STANDARD\"\n}"
             },
-            {
-              "key": "size",
-              "value": "20"
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "evaluate"
+              ]
+            },
+            "description": "Run this after the standard evaluation to intentionally trigger the 409 conflict path for a reused transactionId with a different payload."
+          }
+        },
+        {
+          "name": "Evaluate ATA Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "postman-ata-001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionId\": \"tx-ata-1001\",\n  \"userId\": \"user-ata\",\n  \"amount\": 1500,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-ata\",\n  \"ipAddress\": \"192.168.0.25\",\n  \"customerType\": \"ATA\",\n  \"documentFlags\": {\n    \"ATA_DOCUMENTATION\": false\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "evaluate"
+              ]
+            },
+            "description": "Routes an ATA transaction through the documentary branch before shared base-risk rules."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read Models",
+      "item": [
+        {
+          "name": "Get Decision By Transaction Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/decisions/{{transactionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "decisions",
+                "{{transactionId}}"
+              ]
             }
-          ]
-        }
-      }
-    },
-    {
-      "name": "List Pending Outbox Events",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/events?status=PENDING&page=0&size=20",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "events"
-          ],
-          "query": [
-            {
-              "key": "status",
-              "value": "PENDING"
+          }
+        },
+        {
+          "name": "List Decisions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/decisions?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "decisions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
             },
-            {
-              "key": "page",
-              "value": "0"
+            "description": "Lists recent persisted decisions for quick inspection."
+          }
+        },
+        {
+          "name": "Get Active Configuration",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/configuration/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "configuration",
+                "active"
+              ]
             },
-            {
-              "key": "size",
-              "value": "20"
+            "description": "Returns the active thresholds, versioned rule configuration, and versioned decision flow definition."
+          }
+        },
+        {
+          "name": "Get Latest Transaction Event",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/transactions/{{transactionId}}/latest-event",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "transactions",
+                "{{transactionId}}",
+                "latest-event"
+              ]
+            },
+            "description": "Fetches the latest persisted outbox event for a transaction so the audit trail can be inspected quickly."
+          }
+        },
+        {
+          "name": "Get Outbox Event By Id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "events",
+                "{{eventId}}"
+              ]
             }
-          ]
+          }
+        },
+        {
+          "name": "List Pending Outbox Events",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/fraud/events?status=PENDING&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "fraud",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Lists pending outbox records using the local transactional outbox query surface."
+          }
         }
-      }
+      ]
     },
     {
-      "name": "Get Outbox Event By Id",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/v1/fraud/events/{{eventId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "v1",
-            "fraud",
-            "events",
-            "{{eventId}}"
-          ]
+      "name": "Observability",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Evaluation Latency Metric",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/fraud.evaluation.duration",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "fraud.evaluation.duration"
+              ]
+            },
+            "description": "Shows timer data and percentiles for end-to-end evaluation latency."
+          }
+        },
+        {
+          "name": "Rule Latency Metric",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics/fraud.rule.duration",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics",
+                "fraud.rule.duration"
+              ]
+            },
+            "description": "Shows per-rule timer data so slow rules can be identified."
+          }
         }
-      }
-    },
-    {
-      "name": "Health",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/actuator/health",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "actuator",
-            "health"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Evaluation Latency Metric",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/actuator/metrics/fraud.evaluation.duration",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "actuator",
-            "metrics",
-            "fraud.evaluation.duration"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Rule Latency Metric",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/actuator/metrics/fraud.rule.duration",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "actuator",
-            "metrics",
-            "fraud.rule.duration"
-          ]
-        }
-      }
+      ]
     }
   ]
 }

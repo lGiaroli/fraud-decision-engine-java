@@ -51,7 +51,7 @@ logging:
 info:
   app:
     name: Fraud Decision Engine
-    description: Local-first fraud evaluation backend for portfolio projects
+    description: Portfolio-ready local fraud decision engine with a modern SaaS dashboard, versioned rule flows, idempotent replay, and observability-first backend design
     version: 0.0.1-SNAPSHOT
 
 fraud:

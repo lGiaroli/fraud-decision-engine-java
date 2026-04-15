@@ -1,13 +1,16 @@
 package com.portfolio.frauddecisionengine.controller;
 
 import com.portfolio.frauddecisionengine.dto.ApiInfoResponse;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/api/v1/info")
 public class HomeController {
 
     private final String appName;
@@ -23,20 +26,39 @@ public class HomeController {
         this.appDescription = appDescription;
     }
 
-    @GetMapping("/")
+    @GetMapping
     public ResponseEntity<ApiInfoResponse> home() {
         return ResponseEntity.ok(new ApiInfoResponse(
                 appName,
                 appVersion,
                 appDescription,
-                Map.of(
-                        "evaluateTransaction", "POST /api/v1/fraud/evaluate",
-                        "getDecisionByTransactionId", "GET /api/v1/fraud/decisions/{transactionId}",
-                        "listDecisions", "GET /api/v1/fraud/decisions?page=0&size=20",
-                        "getEventByEventId", "GET /api/v1/fraud/events/{eventId}",
-                        "listOutboxEvents", "GET /api/v1/fraud/events?status=PENDING&page=0&size=20",
-                        "health", "GET /actuator/health",
-                        "h2Console", "GET /h2-console"
+                "Local-first fintech-style fraud decisioning workbench",
+                "Modern SaaS dashboard at GET / with evaluation, replay, configuration, event, and observability views",
+                List.of(
+                        "Real-time transaction evaluation",
+                        "Versioned rules and decision flow",
+                        "Idempotent replay and conflict detection",
+                        "Transactional outbox with TransactionEvaluatedV1",
+                        "Structured logs, metrics, correlation ids, and latency percentiles"
+                ),
+                Map.ofEntries(
+                        Map.entry("readme", "README.md"),
+                        Map.entry("architecture", "docs/architecture.md"),
+                        Map.entry("postman", "postman/fraud-decision-engine.postman_collection.json")
+                ),
+                Map.ofEntries(
+                        Map.entry("dashboard", "GET /"),
+                        Map.entry("apiInfo", "GET /api/v1/info"),
+                        Map.entry("evaluateTransaction", "POST /api/v1/fraud/evaluate"),
+                        Map.entry("getDecisionByTransactionId", "GET /api/v1/fraud/decisions/{transactionId}"),
+                        Map.entry("listDecisions", "GET /api/v1/fraud/decisions?page=0&size=20"),
+                        Map.entry("getActiveConfiguration", "GET /api/v1/fraud/configuration/active"),
+                        Map.entry("getEventByEventId", "GET /api/v1/fraud/events/{eventId}"),
+                        Map.entry("getLatestTransactionEvent", "GET /api/v1/fraud/transactions/{transactionId}/latest-event"),
+                        Map.entry("listOutboxEvents", "GET /api/v1/fraud/events?status=PENDING&page=0&size=20"),
+                        Map.entry("health", "GET /actuator/health"),
+                        Map.entry("metrics", "GET /actuator/metrics"),
+                        Map.entry("h2Console", "GET /h2-console")
                 )
         ));
     }
