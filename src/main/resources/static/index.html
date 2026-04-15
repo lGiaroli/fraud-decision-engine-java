@@ -353,7 +353,8 @@
                     <thead>
                     <tr>
                         <th>Transaction</th>
-                        <th>Decision</th>
+                        <th>Final</th>
+                        <th>Review</th>
                         <th>Score</th>
                         <th>Reasons</th>
                         <th>Latency</th>
@@ -434,6 +435,157 @@
                         <h3>Decision Flow</h3>
                     </div>
                     <div class="flow-map" id="flow-map"></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel panel-admin">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Configuration Admin</p>
+                    <h2>Versioning, Activation & Audit</h2>
+                </div>
+                <span class="live-badge" id="admin-overview-meta">Draft and activate runtime behavior safely</span>
+            </div>
+
+            <div class="admin-layout">
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Rule & Threshold Editor</h3>
+                    </div>
+                    <div class="form-grid admin-grid">
+                        <label>
+                            <span>Actor Name</span>
+                            <input id="admin-actor-name" value="Lautaro Giaroli">
+                        </label>
+                        <label>
+                            <span>Change Notes</span>
+                            <input id="admin-change-notes" placeholder="Why are you changing this version?">
+                        </label>
+                        <label>
+                            <span>Review Threshold</span>
+                            <input id="admin-review-threshold-input" type="number" min="0">
+                        </label>
+                        <label>
+                            <span>Reject Threshold</span>
+                            <input id="admin-reject-threshold-input" type="number" min="0">
+                        </label>
+                    </div>
+
+                    <div class="admin-rule-editor" id="admin-rule-editor"></div>
+
+                    <div class="button-row">
+                        <button class="secondary-button" id="save-config-version-button" type="button">Save Config Version</button>
+                        <button class="primary-button" id="save-activate-config-button" type="button">Save & Activate</button>
+                    </div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Configuration Versions</h3>
+                    </div>
+                    <div class="version-list" id="config-version-list"></div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Decision Flow Editor</h3>
+                    </div>
+                    <label class="stacked-field">
+                        <span>Flow Definition JSON</span>
+                        <textarea id="flow-definition-json" rows="16"></textarea>
+                    </label>
+                    <div class="button-row">
+                        <button class="secondary-button" id="save-flow-version-button" type="button">Save Flow Version</button>
+                        <button class="primary-button" id="save-activate-flow-button" type="button">Save & Activate Flow</button>
+                    </div>
+                    <div class="version-list" id="flow-version-list"></div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Configuration Audit Trail</h3>
+                    </div>
+                    <div class="audit-list" id="configuration-audit-list"></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel panel-reviews">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Manual Review</p>
+                    <h2>Review Queue</h2>
+                </div>
+                <button class="secondary-button" id="refresh-reviews-button" type="button">Refresh Queue</button>
+            </div>
+
+            <div class="review-layout">
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Pending Reviews</h3>
+                    </div>
+                    <div class="queue-meta" id="review-queue-meta">No pending reviews yet</div>
+                    <div class="table-scroll">
+                        <table class="data-table compact-table">
+                            <thead>
+                            <tr>
+                                <th>Transaction</th>
+                                <th>Decision</th>
+                                <th>Status</th>
+                                <th>Score</th>
+                                <th>Reasons</th>
+                                <th>Owner</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody id="review-queue-body"></tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Review Action Composer</h3>
+                    </div>
+                    <div class="review-selected-card">
+                        <span>Selected Transaction</span>
+                        <strong id="selected-review-transaction">Choose a pending review</strong>
+                        <small id="selected-review-summary">Pick a row from the queue to approve, reject, or override it.</small>
+                    </div>
+
+                    <div class="form-grid admin-grid">
+                        <label>
+                            <span>Analyst Name</span>
+                            <input id="review-analyst-name" value="Lautaro Giaroli">
+                        </label>
+                        <label>
+                            <span>Action</span>
+                            <select id="review-action-type">
+                                <option value="APPROVE">APPROVE</option>
+                                <option value="REJECT">REJECT</option>
+                                <option value="OVERRIDE">OVERRIDE</option>
+                            </select>
+                        </label>
+                        <label id="override-final-decision-field" hidden>
+                            <span>Override Final Decision</span>
+                            <select id="override-final-decision">
+                                <option value="APPROVE">APPROVE</option>
+                                <option value="REJECT">REJECT</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <label class="stacked-field">
+                        <span>Analyst Notes</span>
+                        <textarea id="review-analyst-notes" rows="5" placeholder="Explain why this review action was taken"></textarea>
+                    </label>
+
+                    <div class="button-row">
+                        <button class="primary-button" id="submit-review-action-button" type="button">Submit Review Action</button>
+                    </div>
+
+                    <div class="history-list" id="review-history-list"></div>
                 </article>
             </div>
         </section>

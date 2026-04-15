@@ -11,5 +11,7 @@ public interface FraudDecisionRepository extends JpaRepository<FraudDecisionEnti
     Optional<FraudDecisionEntity> findByTransactionId(String transactionId);
 
     Page<FraudDecisionEntity> findAllByOrderByEvaluatedAtDesc(Pageable pageable);
+
+    Page<FraudDecisionEntity> findAllByReviewStatusOrderByEvaluatedAtDesc(String reviewStatus, Pageable pageable);
 }
 

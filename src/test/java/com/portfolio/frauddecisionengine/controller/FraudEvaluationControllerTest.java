@@ -138,9 +138,13 @@ class FraudEvaluationControllerTest {
                         "customer-segment-fraud-flow",
                         1,
                         "REVIEW",
+                        "REVIEW",
+                        "PENDING",
                         50,
                         List.of("HIGH_AMOUNT", "NEW_DEVICE"),
                         LocalDateTime.of(2026, 4, 15, 10, 22),
+                        null,
+                        null,
                         12
                 ));
 

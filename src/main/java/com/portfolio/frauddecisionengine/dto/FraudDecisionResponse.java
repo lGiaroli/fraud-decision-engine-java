@@ -9,9 +9,13 @@ public record FraudDecisionResponse(
         String flowId,
         int flowVersion,
         String decision,
+        String finalDecision,
+        String reviewStatus,
         int riskScore,
         List<String> reasons,
         LocalDateTime evaluatedAt,
+        LocalDateTime reviewedAt,
+        String analystNotes,
         long evaluationTimeMs
 ) {
 }

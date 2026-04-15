@@ -360,8 +360,14 @@ class FraudEvaluationServiceTest {
                         "customer-segment-fraud-flow",
                         1,
                         "APPROVE",
+                        "APPROVE",
+                        "NOT_REQUIRED",
+                        null,
+                        null,
+                        null,
                         List.of("NEW_DEVICE"),
                         LocalDateTime.of(2026, 4, 15, 10, 22),
+                        null,
                         11
                 )));
 

@@ -90,6 +90,20 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(InvalidConfigurationChangeException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidConfigurationChange(
+            InvalidConfigurationChangeException exception,
+            HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidManualReviewActionException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidManualReviewAction(
+            InvalidManualReviewActionException exception,
+            HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleMissingRoute(
             NoResourceFoundException exception,

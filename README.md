@@ -18,6 +18,8 @@ It demonstrates:
 
 - clean package separation across HTTP, orchestration, rules, persistence, audit, and events
 - configurable rule weights, flags, thresholds, and versioned decision flow nodes
+- browser-based admin controls to save and activate configuration or flow versions
+- manual review queue with analyst actions, overrides, and decision notes
 - idempotent request handling with replay for duplicate `transactionId` submissions
 - transactional outbox persistence with a stable `TransactionEvaluatedV1` schema
 - structured logs, correlation/trace propagation, Micrometer metrics, and latency percentiles
@@ -29,6 +31,8 @@ It demonstrates:
 - `GET /` modern local dashboard for demos, testing, and exploration
 - versioned rule configuration stored in the database
 - versioned decision flow stored in the database
+- UI-driven configuration versioning with audit trail persistence
+- manual review queue for `REVIEW` decisions
 - idempotent duplicate handling with deterministic replay
 - conflict detection for reused `transactionId` with different payloads
 - H2 + Flyway local runtime, PostgreSQL profile ready
@@ -101,7 +105,11 @@ flowchart LR
         InfoApi[API Info]
         EvalApi[FraudEvaluationController]
         ConfigApi[FraudConfigurationController]
+        AdminApi[FraudAdministrationController]
+        ReviewApi[ManualReviewController]
         EvalService[FraudEvaluationService]
+        AdminService[FraudAdministrationService]
+        ReviewService[ManualReviewService]
         FlowEngine[DecisionFlowEngine]
         Rules[Fraud Rules]
         QueryServices[Decision / Event / Config Query Services]
@@ -120,6 +128,8 @@ flowchart LR
         RuleConfigs[(rule_configurations)]
         Thresholds[(decision_threshold_configurations)]
         FlowConfigs[(decision_flow_configurations)]
+        ReviewActions[(manual_review_actions)]
+        ConfigAudit[(configuration_change_audit)]
         Flyway[(flyway_schema_history)]
     end
 
@@ -127,9 +137,13 @@ flowchart LR
     User --> InfoApi
     User --> EvalApi
     User --> ConfigApi
+    User --> AdminApi
+    User --> ReviewApi
 
     EvalApi --> EvalService
     ConfigApi --> QueryServices
+    AdminApi --> AdminService
+    ReviewApi --> ReviewService
     InfoApi --> QueryServices
 
     EvalService --> Cache
@@ -146,6 +160,12 @@ flowchart LR
     QueryServices --> RuleConfigs
     QueryServices --> Thresholds
     QueryServices --> FlowConfigs
+    ReviewService --> Decisions
+    ReviewService --> ReviewActions
+    AdminService --> RuleConfigs
+    AdminService --> Thresholds
+    AdminService --> FlowConfigs
+    AdminService --> ConfigAudit
     Cache --> KnownDevices
     Cache --> BlacklistedIps
 ```
@@ -220,6 +240,8 @@ The project persists:
 - `rule_configurations`
 - `decision_threshold_configurations`
 - `decision_flow_configurations`
+- `manual_review_actions`
+- `configuration_change_audit`
 
 Flyway manages schema creation under `src/main/resources/db/migration`, and Hibernate runs in validation mode rather than mutating the schema on startup.
 
@@ -286,6 +308,9 @@ It includes:
 - recent decisions and outbox events
 - operational snapshot cards for health, latency percentiles, and slowest rules
 - live view of active thresholds, rules, and decision flow nodes
+- configuration admin controls to edit rule weights, flags, thresholds, and active flow JSON
+- version activation cards plus persisted configuration change audit
+- manual review queue with approve, reject, override, and analyst notes
 
 This makes the repo far easier to demo than raw JSON alone while still keeping the architecture as a single backend app.
 
@@ -320,12 +345,16 @@ Example response:
   "flowId": "customer-segment-fraud-flow",
   "flowVersion": 1,
   "decision": "REVIEW",
+  "finalDecision": "REVIEW",
+  "reviewStatus": "PENDING",
   "riskScore": 50,
   "reasons": [
     "HIGH_AMOUNT",
     "NEW_DEVICE"
   ],
   "evaluatedAt": "2026-04-15T10:22:00",
+  "reviewedAt": null,
+  "analystNotes": null,
   "evaluationTimeMs": 14
 }
 ```
@@ -346,6 +375,14 @@ Optional routing fields:
 - `GET /api/v1/fraud/events?status=PENDING&page=0&size=20` -> list outbox events
 - `GET /api/v1/fraud/transactions/{transactionId}/latest-event` -> fetch latest event for one transaction
 - `GET /api/v1/fraud/configuration/active` -> inspect active thresholds, rules, and flow definition
+- `GET /api/v1/fraud/admin/overview` -> load editable config and audit context for the admin panel
+- `POST /api/v1/fraud/admin/configurations` -> save a new configuration version
+- `POST /api/v1/fraud/admin/configurations/{configurationVersion}/activate` -> activate a saved configuration version
+- `POST /api/v1/fraud/admin/flows` -> save a new decision flow version
+- `POST /api/v1/fraud/admin/flows/{flowId}/{flowVersion}/activate` -> activate a saved flow version
+- `GET /api/v1/fraud/reviews?status=PENDING&page=0&size=20` -> list the manual review queue
+- `GET /api/v1/fraud/reviews/{transactionId}/history` -> fetch analyst action history for one transaction
+- `POST /api/v1/fraud/reviews/{transactionId}/actions` -> approve, reject, or override a pending review
 - `GET /actuator/health` -> health endpoint
 - `GET /actuator/metrics` -> discover metrics
 - `GET /actuator/caches` -> inspect local caches
@@ -409,6 +446,7 @@ Each evaluation records:
 - the configuration version and flow version used
 - rule-by-rule evaluation details
 - final score and decision
+- final analyst resolution when a manual review is completed
 - evaluation duration
 - correlation id and trace id
 - a versioned outbox event

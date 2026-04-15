@@ -2,6 +2,8 @@ package com.portfolio.frauddecisionengine.audit;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.frauddecisionengine.entity.ConfigurationChangeAuditEntity;
+import com.portfolio.frauddecisionengine.entity.ManualReviewActionEntity;
 import com.portfolio.frauddecisionengine.domain.FraudDecisionAudit;
 import com.portfolio.frauddecisionengine.domain.FraudAssessment;
 import com.portfolio.frauddecisionengine.domain.RuleEvaluationTrace;
@@ -85,6 +87,29 @@ public class FraudAuditService {
                 .addKeyValue("slowThresholdMs", slowThresholdMs)
                 .addKeyValue("audit", toStructuredMap(audit))
                 .log("slow fraud evaluation detected");
+    }
+
+    public void logConfigurationChange(ConfigurationChangeAuditEntity auditEntry) {
+        log.atInfo()
+                .addKeyValue("event", "fraud_configuration_changed")
+                .addKeyValue("targetType", auditEntry.getTargetType())
+                .addKeyValue("actionType", auditEntry.getActionType())
+                .addKeyValue("targetIdentifier", auditEntry.getTargetIdentifier())
+                .addKeyValue("targetVersion", auditEntry.getTargetVersion())
+                .addKeyValue("actorName", auditEntry.getActorName())
+                .addKeyValue("notes", auditEntry.getNotes())
+                .log("fraud configuration change recorded");
+    }
+
+    public void logManualReviewAction(ManualReviewActionEntity action) {
+        log.atInfo()
+                .addKeyValue("event", "fraud_manual_review_action")
+                .addKeyValue("transactionId", action.getTransactionId())
+                .addKeyValue("actionType", action.getActionType())
+                .addKeyValue("previousFinalDecision", action.getPreviousFinalDecision())
+                .addKeyValue("newFinalDecision", action.getNewFinalDecision())
+                .addKeyValue("analystName", action.getAnalystName())
+                .log("manual review action recorded");
     }
 
     private Map<String, Object> toStructuredMap(Object value) {

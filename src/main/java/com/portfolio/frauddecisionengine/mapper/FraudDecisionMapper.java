@@ -1,6 +1,7 @@
 package com.portfolio.frauddecisionengine.mapper;
 
 import com.portfolio.frauddecisionengine.domain.FraudAssessment;
+import com.portfolio.frauddecisionengine.domain.ReviewStatus;
 import com.portfolio.frauddecisionengine.dto.FraudDecisionPageResponse;
 import com.portfolio.frauddecisionengine.dto.FraudDecisionResponse;
 import com.portfolio.frauddecisionengine.entity.FraudDecisionEntity;
@@ -20,8 +21,14 @@ public class FraudDecisionMapper {
                 assessment.flowId(),
                 assessment.flowVersion(),
                 assessment.decision().name(),
+                assessment.decision().name(),
+                assessment.decision().name().equals("REVIEW") ? ReviewStatus.PENDING.name() : ReviewStatus.NOT_REQUIRED.name(),
+                null,
+                null,
+                null,
                 toReasonNames(assessment),
                 assessment.evaluatedAt(),
+                null,
                 assessment.evaluationTimeMs()
         );
     }
@@ -33,9 +40,13 @@ public class FraudDecisionMapper {
                 assessment.flowId(),
                 assessment.flowVersion(),
                 assessment.decision().name(),
+                assessment.decision().name(),
+                assessment.decision().name().equals("REVIEW") ? ReviewStatus.PENDING.name() : ReviewStatus.NOT_REQUIRED.name(),
                 assessment.riskScore(),
                 toReasonNames(assessment),
                 assessment.evaluatedAt(),
+                null,
+                null,
                 assessment.evaluationTimeMs()
         );
     }
@@ -47,9 +58,13 @@ public class FraudDecisionMapper {
                 entity.getFlowId(),
                 entity.getFlowVersion(),
                 entity.getDecision(),
+                entity.getFinalDecision(),
+                entity.getReviewStatus(),
                 entity.getRiskScore(),
                 entity.getReasons(),
                 entity.getEvaluatedAt(),
+                entity.getReviewedAt(),
+                entity.getAnalystNotes(),
                 entity.getEvaluationTimeMs()
         );
     }

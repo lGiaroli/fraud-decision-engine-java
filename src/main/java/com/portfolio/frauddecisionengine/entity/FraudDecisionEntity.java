@@ -40,12 +40,30 @@ public class FraudDecisionEntity {
     @Column(nullable = false, length = 16)
     private String decision;
 
+    @Column(name = "final_decision", nullable = false, length = 16)
+    private String finalDecision;
+
+    @Column(name = "review_status", nullable = false, length = 24)
+    private String reviewStatus;
+
+    @Column(name = "review_action", length = 24)
+    private String reviewAction;
+
+    @Column(name = "analyst_name", length = 128)
+    private String analystName;
+
+    @Column(name = "analyst_notes", columnDefinition = "text")
+    private String analystNotes;
+
     @Convert(converter = StringListConverter.class)
     @Column(nullable = false, length = 512)
     private List<String> reasons;
 
     @Column(name = "evaluated_at", nullable = false)
     private LocalDateTime evaluatedAt;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
 
     @Column(name = "evaluation_time_ms", nullable = false)
     private long evaluationTimeMs;
@@ -61,8 +79,14 @@ public class FraudDecisionEntity {
             String flowId,
             int flowVersion,
             String decision,
+            String finalDecision,
+            String reviewStatus,
+            String reviewAction,
+            String analystName,
+            String analystNotes,
             List<String> reasons,
             LocalDateTime evaluatedAt,
+            LocalDateTime reviewedAt,
             long evaluationTimeMs) {
         this.id = id;
         this.transactionId = transactionId;
@@ -71,8 +95,14 @@ public class FraudDecisionEntity {
         this.flowId = flowId;
         this.flowVersion = flowVersion;
         this.decision = decision;
+        this.finalDecision = finalDecision;
+        this.reviewStatus = reviewStatus;
+        this.reviewAction = reviewAction;
+        this.analystName = analystName;
+        this.analystNotes = analystNotes;
         this.reasons = reasons;
         this.evaluatedAt = evaluatedAt;
+        this.reviewedAt = reviewedAt;
         this.evaluationTimeMs = evaluationTimeMs;
     }
 
@@ -132,6 +162,46 @@ public class FraudDecisionEntity {
         this.decision = decision;
     }
 
+    public String getFinalDecision() {
+        return finalDecision;
+    }
+
+    public void setFinalDecision(String finalDecision) {
+        this.finalDecision = finalDecision;
+    }
+
+    public String getReviewStatus() {
+        return reviewStatus;
+    }
+
+    public void setReviewStatus(String reviewStatus) {
+        this.reviewStatus = reviewStatus;
+    }
+
+    public String getReviewAction() {
+        return reviewAction;
+    }
+
+    public void setReviewAction(String reviewAction) {
+        this.reviewAction = reviewAction;
+    }
+
+    public String getAnalystName() {
+        return analystName;
+    }
+
+    public void setAnalystName(String analystName) {
+        this.analystName = analystName;
+    }
+
+    public String getAnalystNotes() {
+        return analystNotes;
+    }
+
+    public void setAnalystNotes(String analystNotes) {
+        this.analystNotes = analystNotes;
+    }
+
     public List<String> getReasons() {
         return reasons;
     }
@@ -146,6 +216,14 @@ public class FraudDecisionEntity {
 
     public void setEvaluatedAt(LocalDateTime evaluatedAt) {
         this.evaluatedAt = evaluatedAt;
+    }
+
+    public LocalDateTime getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public void setReviewedAt(LocalDateTime reviewedAt) {
+        this.reviewedAt = reviewedAt;
     }
 
     public long getEvaluationTimeMs() {

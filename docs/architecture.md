@@ -16,8 +16,12 @@ flowchart LR
     subgraph App[Spring Boot Application]
         EvalController[FraudEvaluationController]
         ConfigController[FraudConfigurationController]
+        AdminController[FraudAdministrationController]
+        ReviewController[ManualReviewController]
         UiController[UiController]
         EvalService[FraudEvaluationService]
+        AdminService[FraudAdministrationService]
+        ReviewService[ManualReviewService]
         FlowEngine[DecisionFlowEngine]
         RuleExec[RuleExecutionService]
         MetricsService[FraudMetricsService]
@@ -37,6 +41,8 @@ flowchart LR
         RuleConfig[(rule_configurations)]
         ThresholdConfig[(decision_threshold_configurations)]
         FlowConfig[(decision_flow_configurations)]
+        ReviewActions[(manual_review_actions)]
+        ConfigAudit[(configuration_change_audit)]
         Flyway[(flyway_schema_history)]
     end
 
@@ -44,13 +50,19 @@ flowchart LR
     User --> ApiInfo
     User --> EvalController
     User --> ConfigController
+    User --> AdminController
+    User --> ReviewController
     Dashboard --> EvalController
     Dashboard --> ConfigController
+    Dashboard --> AdminController
+    Dashboard --> ReviewController
     Dashboard --> QueryServices
     Dashboard --> ApiInfo
 
     EvalController --> LockManager
     LockManager --> EvalService
+    AdminController --> AdminService
+    ReviewController --> ReviewService
     EvalService --> Cache
     EvalService --> FlowEngine
     FlowEngine --> RuleExec
@@ -66,6 +78,12 @@ flowchart LR
     QueryServices --> RuleConfig
     QueryServices --> ThresholdConfig
     QueryServices --> FlowConfig
+    AdminService --> RuleConfig
+    AdminService --> ThresholdConfig
+    AdminService --> FlowConfig
+    AdminService --> ConfigAudit
+    ReviewService --> Decisions
+    ReviewService --> ReviewActions
 
     Cache --> Known
     Cache --> Blacklist
@@ -128,13 +146,17 @@ The main persisted artifacts are:
 - `transactions`
   the original normalized request plus metadata needed for replay and concurrency control
 - `fraud_decisions`
-  the final decision and summary outcome
+  the engine decision, final decision, and manual review status
 - `fraud_events`
   the transactional outbox row plus versioned event payload
 - `known_devices`
   user/device history used by `NEW_DEVICE`
 - `blacklisted_ips`
   suspicious IP reference data
+- `manual_review_actions`
+  analyst approvals, rejects, overrides, and notes
+- `configuration_change_audit`
+  version save and activation history for thresholds, rules, and flows
 
 ## Outbox Pattern
 
@@ -163,6 +185,17 @@ The project exposes several layers of observability:
 - per-flow-node counters
 
 The built-in dashboard consumes those operational views to make the repo easier to understand during a live demo.
+
+## Configuration Admin and Manual Review
+
+Two operational workflows now sit directly in the product surface:
+
+- configuration admin
+  users can edit thresholds, rule weights, rule flags, and the active flow JSON from the dashboard, save a new version, activate it, and inspect the resulting audit entries
+- manual review
+  `REVIEW` decisions enter a queue where an analyst can approve, reject, or override the final decision while attaching notes that remain queryable in persistence
+
+This keeps the project portfolio-friendly because it demonstrates not just scoring logic, but also the adjacent tooling that real risk teams rely on every day.
 
 ## Performance Notes
 

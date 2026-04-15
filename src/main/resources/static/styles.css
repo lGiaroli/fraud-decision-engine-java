@@ -414,8 +414,21 @@ select {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
+textarea {
+    width: 100%;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 18px;
+    background: var(--surface-soft);
+    padding: 14px 15px;
+    color: var(--ink);
+    font: inherit;
+    resize: vertical;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
     outline: none;
     border-color: rgba(255, 90, 31, 0.28);
     box-shadow: 0 0 0 4px rgba(255, 90, 31, 0.12);
@@ -589,7 +602,9 @@ select:focus {
 .detail-layout,
 .metric-grid,
 .insight-grid,
-.config-layout {
+.config-layout,
+.admin-layout,
+.review-layout {
     display: grid;
     gap: 16px;
 }
@@ -832,6 +847,151 @@ select:focus {
     margin-top: 16px;
 }
 
+.admin-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+}
+
+.review-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(360px, 0.9fr);
+}
+
+.admin-grid {
+    margin-top: 12px;
+}
+
+.stacked-field {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.admin-rule-editor,
+.version-list,
+.audit-list,
+.history-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.admin-rule-editor {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.admin-rule-card,
+.version-card,
+.audit-card,
+.history-card,
+.review-selected-card {
+    padding: 16px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(180deg, #ffffff 0%, var(--surface-soft) 100%);
+    box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.86);
+}
+
+.admin-rule-card {
+    display: grid;
+    gap: 12px;
+}
+
+.admin-rule-card-top,
+.version-card-top,
+.audit-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.admin-rule-card-top strong,
+.version-card-top strong,
+.audit-card-top strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-rule-inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px;
+    gap: 12px;
+}
+
+.admin-rule-parameter-grid {
+    display: grid;
+    gap: 10px;
+}
+
+.mini-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.mini-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.mini-toggle input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.version-card,
+.audit-card,
+.history-card {
+    display: grid;
+    gap: 10px;
+}
+
+.version-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.version-card small,
+.audit-card small,
+.history-card small,
+.review-selected-card small,
+.queue-meta {
+    color: var(--muted);
+}
+
+.review-selected-card {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.review-selected-card strong {
+    font-size: 1.15rem;
+}
+
+.history-list:empty::before,
+.audit-list:empty::before,
+.version-list:empty::before {
+    content: "No records available yet.";
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--surface-soft);
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.82);
+}
+
+.review-row-active {
+    background: rgba(255, 90, 31, 0.06);
+}
+
 .link-grid a {
     display: inline-flex;
     align-items: center;
@@ -1060,7 +1220,9 @@ pre {
     }
 
     .detail-layout,
-    .insight-grid {
+    .insight-grid,
+    .admin-layout,
+    .review-layout {
         grid-template-columns: 1fr;
     }
 }
@@ -1080,6 +1242,11 @@ pre {
     }
 
     .flow-rule-list {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-rule-editor,
+    .admin-rule-inline {
         grid-template-columns: 1fr;
     }
 }
