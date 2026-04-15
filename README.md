@@ -20,6 +20,12 @@ The project is intentionally built as a single application with zero paid or man
 - Structured JSON logs and audit records explaining why each decision was made
 - Unit and web tests covering main decision paths
 
+## Repository Assets
+
+- Architecture diagram: [docs/architecture.md](docs/architecture.md)
+- Postman collection: [postman/fraud-decision-engine.postman_collection.json](postman/fraud-decision-engine.postman_collection.json)
+- Maven wrapper included for zero-setup local execution
+
 ## Tech Stack
 
 - Java 21
@@ -48,6 +54,53 @@ The codebase is organized by responsibility to keep HTTP input, evaluation logic
 - `event`: versioned event schema, envelope, and local outbox persistence
 - `exception`: global error handling and custom exceptions
 - `config`: app configuration and seed data
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    Client[REST Client / Postman / curl]
+
+    subgraph SpringBootApp[Fraud Decision Engine - Spring Boot]
+        Controller[FraudEvaluationController]
+        EvalService[FraudEvaluationService]
+        Rules[Fraud Rules]
+        ConfigService[FraudConfigurationService]
+        LookupServices[Lookup Services + Local Cache]
+        Audit[FraudAuditService]
+        Metrics[Micrometer + Actuator]
+        EventService[FraudEventService / Outbox]
+    end
+
+    subgraph H2[(H2 Database)]
+        TxTable[(transactions)]
+        DecisionTable[(fraud_decisions)]
+        EventTable[(fraud_events)]
+        KnownDevices[(known_devices)]
+        BlacklistedIps[(blacklisted_ips)]
+        RuleConfigs[(rule_configurations)]
+        Thresholds[(decision_threshold_configurations)]
+    end
+
+    Client --> Controller
+    Controller --> EvalService
+    EvalService --> ConfigService
+    EvalService --> LookupServices
+    EvalService --> Rules
+    EvalService --> Audit
+    EvalService --> Metrics
+    EvalService --> EventService
+
+    ConfigService --> RuleConfigs
+    ConfigService --> Thresholds
+    LookupServices --> KnownDevices
+    LookupServices --> BlacklistedIps
+    EvalService --> TxTable
+    EvalService --> DecisionTable
+    EventService --> EventTable
+```
+
+More detail is available in [docs/architecture.md](docs/architecture.md).
 
 ## Rule Set
 
@@ -172,6 +225,44 @@ curl -X POST http://localhost:8080/api/v1/fraud/evaluate \
     "deviceId":"dev-888",
     "ipAddress":"192.168.0.10"
   }'
+```
+
+## curl Examples
+
+Get a stored decision by `transactionId`:
+
+```bash
+curl http://localhost:8080/api/v1/fraud/decisions/tx-1001
+```
+
+List recent decisions:
+
+```bash
+curl "http://localhost:8080/api/v1/fraud/decisions?page=0&size=20"
+```
+
+Inspect pending outbox events:
+
+```bash
+curl "http://localhost:8080/api/v1/fraud/events?status=PENDING&page=0&size=20"
+```
+
+Inspect one outbox event:
+
+```bash
+curl http://localhost:8080/api/v1/fraud/events/<eventId>
+```
+
+Check health:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+Inspect evaluation latency metrics:
+
+```bash
+curl http://localhost:8080/actuator/metrics/fraud.evaluation.duration
 ```
 
 ## Additional Endpoints
@@ -361,6 +452,19 @@ Event query endpoints:
 - Events are stored in the database as a simple outbox instead of using Kafka or RabbitMQ to keep the first version intentionally simple.
 - The event envelope is stable and versioned so a publisher can later push the exact same payload to Kafka, RabbitMQ, webhooks, or another async transport.
 
+## Tradeoffs
+
+- Monolith over microservices:
+  chosen to keep local setup simple, reduce infrastructure noise, and focus the portfolio value on backend design rather than platform complexity.
+- H2 over PostgreSQL:
+  chosen for zero-friction local execution, but it hides some production realities around indexing, query plans, and connection behavior.
+- Database outbox over message broker:
+  chosen to preserve event traceability and future async-readiness without introducing Kafka or RabbitMQ in the first version.
+- In-memory locking over distributed idempotency coordination:
+  good enough for a single-node local app, but not sufficient for a horizontally scaled production deployment.
+- Local caches over external cache infrastructure:
+  improves hot-path lookups without adding Redis or another dependency, but cache invalidation remains intentionally simple in this version.
+
 ## Future Improvements
 
 - Merchant-level risk signals and velocity checks
@@ -371,3 +475,13 @@ Event query endpoints:
 - PostgreSQL profile for more production-like local testing
 - Container packaging with Docker Compose if needed
 - OpenTelemetry tracing export for external observability backends
+
+## What I'd Do Next In Production
+
+- Replace H2 with PostgreSQL and validate indexes, query plans, and migration scripts with Flyway or Liquibase.
+- Move outbox publication to a background publisher and wire it to Kafka, SNS/SQS, or another event transport while keeping the transactional write local.
+- Add stronger idempotency guarantees for multi-instance deployments, likely backed by the database or Redis rather than in-memory locks.
+- Introduce authentication, authorization, and rate limiting around public endpoints.
+- Add OpenAPI documentation, dashboards, and alerting for latency, error rate, replay rate, and slow-rule detection.
+- Expand the fraud model with merchant risk, user velocity, geographic consistency, historical behavior, and manual review workflows.
+- Add performance and load testing against a production-like database profile with realistic seed volume.

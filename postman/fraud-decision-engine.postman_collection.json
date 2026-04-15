@@ -1,0 +1,205 @@
+{
+  "info": {
+    "_postman_id": "2ad52f91-04af-4d2a-a272-6a40c6e67756",
+    "name": "Fraud Decision Engine",
+    "description": "Local-first collection for evaluating transactions, querying decisions, inspecting outbox events, and checking operational endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "transactionId",
+      "value": "tx-1001"
+    },
+    {
+      "key": "eventId",
+      "value": "replace-me"
+    }
+  ],
+  "item": [
+    {
+      "name": "Evaluate Transaction",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Correlation-Id",
+            "value": "postman-demo-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transactionId\": \"{{transactionId}}\",\n  \"userId\": \"user-55\",\n  \"amount\": 250000,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-888\",\n  \"ipAddress\": \"192.168.0.10\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "evaluate"
+          ]
+        },
+        "description": "Creates a real-time fraud evaluation and returns the final decision."
+      }
+    },
+    {
+      "name": "Get Decision By Transaction Id",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/decisions/{{transactionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "decisions",
+            "{{transactionId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List Decisions",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/decisions?page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "decisions"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "List Pending Outbox Events",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/events?status=PENDING&page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "events"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "PENDING"
+            },
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get Outbox Event By Id",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/events/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "events",
+            "{{eventId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Evaluation Latency Metric",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/actuator/metrics/fraud.evaluation.duration",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "metrics",
+            "fraud.evaluation.duration"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rule Latency Metric",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/actuator/metrics/fraud.rule.duration",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "metrics",
+            "fraud.rule.duration"
+          ]
+        }
+      }
+    }
+  ]
+}
