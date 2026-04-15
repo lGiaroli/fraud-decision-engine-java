@@ -54,6 +54,39 @@
       }
     },
     {
+      "name": "Evaluate ATA Transaction",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Correlation-Id",
+            "value": "postman-ata-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transactionId\": \"tx-ata-1001\",\n  \"userId\": \"user-ata\",\n  \"amount\": 1500,\n  \"currency\": \"ARS\",\n  \"merchantId\": \"MERC-01\",\n  \"channel\": \"WEB\",\n  \"country\": \"AR\",\n  \"deviceId\": \"dev-ata\",\n  \"ipAddress\": \"192.168.0.25\",\n  \"customerType\": \"ATA\",\n  \"documentFlags\": {\n    \"ATA_DOCUMENTATION\": false\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fraud/evaluate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "fraud",
+            "evaluate"
+          ]
+        },
+        "description": "Routes an ATA customer through the documentary branch before shared fraud rules."
+      }
+    },
+    {
       "name": "Get Decision By Transaction Id",
       "request": {
         "method": "GET",

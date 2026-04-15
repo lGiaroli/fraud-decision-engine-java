@@ -10,6 +10,7 @@ The project is intentionally built as a single application with zero paid or man
 - Clean package separation across controller, service, rules, persistence, audit, and events
 - Extensible rule engine where each rule contributes score and reason codes
 - Versioned rule configuration stored in the database with weights, flags, and thresholds
+- Versioned decision flow configuration stored in the database, allowing customer-type branching without recompiling
 - Idempotent transaction handling with replay for duplicate requests using the same `transactionId`
 - H2 database persistence for transactions, decisions, events, known devices, and blacklisted IPs
 - Versioned event persistence with `TransactionEvaluatedV1`
@@ -46,6 +47,7 @@ The codebase is organized by responsibility to keep HTTP input, evaluation logic
 - `dto`: request and response contracts
 - `application/service`: orchestration and business workflows
 - `domain`: core decision models and enums
+- `flow`: versioned decision flow definitions, nodes, and execution trace
 - `rules`: antifraud rules with isolated scoring logic
 - `entity`: JPA persistence models
 - `repository`: Spring Data repositories
@@ -64,8 +66,10 @@ flowchart LR
     subgraph SpringBootApp[Fraud Decision Engine - Spring Boot]
         Controller[FraudEvaluationController]
         EvalService[FraudEvaluationService]
+        FlowEngine[DecisionFlowEngine]
         Rules[Fraud Rules]
         ConfigService[FraudConfigurationService]
+        FlowConfigService[DecisionFlowConfigurationService]
         LookupServices[Lookup Services + Local Cache]
         Audit[FraudAuditService]
         Metrics[Micrometer + Actuator]
@@ -80,19 +84,23 @@ flowchart LR
         BlacklistedIps[(blacklisted_ips)]
         RuleConfigs[(rule_configurations)]
         Thresholds[(decision_threshold_configurations)]
+        FlowConfigs[(decision_flow_configurations)]
     end
 
     Client --> Controller
     Controller --> EvalService
     EvalService --> ConfigService
+    EvalService --> FlowConfigService
     EvalService --> LookupServices
-    EvalService --> Rules
+    EvalService --> FlowEngine
+    FlowEngine --> Rules
     EvalService --> Audit
     EvalService --> Metrics
     EvalService --> EventService
 
     ConfigService --> RuleConfigs
     ConfigService --> Thresholds
+    FlowConfigService --> FlowConfigs
     LookupServices --> KnownDevices
     LookupServices --> BlacklistedIps
     EvalService --> TxTable
@@ -116,6 +124,34 @@ Implemented rules in this first version:
    - if the user already has at least the configured number of transactions in the configured time window, the current one adds the configured `weight`
 5. `BLACKLISTED_IP`
    - suspicious IP adds the configured `weight`
+6. `MISSING_ATA_DOCUMENTATION`
+   - if the flow routes an `ATA` customer through the documentary branch and the configured document flag is missing, it adds the configured `weight`
+
+## Dynamic Decision Flow
+
+The engine now has two layers of decision logic:
+
+- atomic fraud rules, still versioned by `rule_configurations`
+- a versioned decision tree, stored in `decision_flow_configurations`
+
+The default flow seeded in the project is:
+
+1. route by `customerType`
+2. if `ATA`, evaluate documentary rules first
+3. evaluate the shared base fraud rules
+4. compute the final decision from score thresholds
+
+This gives the project a more realistic shape for transactional risk systems where not every customer segment follows the same path. New branches can be introduced by changing the active flow definition in the database instead of recompiling Java code, as long as the branch reuses supported node types and existing rules.
+
+## Changing Configuration Locally
+
+You can change behavior without touching Java code by editing seeded rows in the H2 console:
+
+- `rule_configurations`: enable or disable rules, change weights, update rule parameters
+- `decision_threshold_configurations`: move `review` and `reject` thresholds
+- `decision_flow_configurations`: activate a different flow version or replace the JSON definition of the active flow
+
+The H2 console is available at `http://localhost:8080/h2-console`.
 
 Decision thresholds:
 
@@ -134,6 +170,7 @@ The application persists full evaluation traceability in:
 - `blacklisted_ips`
 - `rule_configurations`
 - `decision_threshold_configurations`
+- `decision_flow_configurations`
 
 Seed data is loaded on startup with example blacklisted IPs and known devices.
 It also loads a default active rule configuration version with editable weights, thresholds, and enablement flags.
@@ -198,6 +235,8 @@ Response:
 {
   "transactionId": "tx-1001",
   "configurationVersion": 1,
+  "flowId": "customer-segment-fraud-flow",
+  "flowVersion": 1,
   "decision": "REVIEW",
   "riskScore": 50,
   "reasons": [
@@ -225,6 +264,31 @@ curl -X POST http://localhost:8080/api/v1/fraud/evaluate \
     "deviceId":"dev-888",
     "ipAddress":"192.168.0.10"
   }'
+```
+
+Optional routing fields for advanced scenarios:
+
+- `customerType`: defaults to `STANDARD`
+- `documentFlags`: optional map such as `{ "ATA_DOCUMENTATION": true }`
+
+Example `ATA` request:
+
+```json
+{
+  "transactionId": "tx-ata-1001",
+  "userId": "user-ata",
+  "amount": 1500,
+  "currency": "ARS",
+  "merchantId": "MERC-01",
+  "channel": "WEB",
+  "country": "AR",
+  "deviceId": "dev-ata",
+  "ipAddress": "192.168.0.25",
+  "customerType": "ATA",
+  "documentFlags": {
+    "ATA_DOCUMENTATION": false
+  }
+}
 ```
 
 ## curl Examples
@@ -300,6 +364,8 @@ Basic custom metrics are also recorded:
 - `fraud.rule.evaluations.total{rule=..., enabled=..., matched=...}`
 - `fraud.rule.triggered.total{rule=...}`
 - `fraud.rule.duration{rule=...}`
+- `fraud.flow.execution.total{flowId=..., flowVersion=..., decision=...}`
+- `fraud.flow.node.executions.total{flowId=..., nodeId=..., nodeType=..., outcome=...}`
 
 Latency percentiles are available for `fraud.evaluation.duration` through Actuator / Micrometer:
 
@@ -413,12 +479,19 @@ Every persisted event also uses a consistent JSON envelope:
     "transactionId": "tx-1001",
     "userId": "user-55",
     "configurationVersion": 1,
+    "flowId": "customer-segment-fraud-flow",
+    "flowVersion": 1,
     "reviewThreshold": 40,
     "rejectThreshold": 70,
     "riskScore": 72,
     "decision": "REJECT",
     "reasons": ["HIGH_AMOUNT", "NEW_DEVICE"],
     "ruleEvaluations": [],
+    "decisionFlowTrace": {
+      "flowId": "customer-segment-fraud-flow",
+      "flowVersion": 1,
+      "steps": []
+    },
     "evaluatedAt": "2026-04-15T10:22:00",
     "evaluationTimeMs": 14
   }
@@ -447,6 +520,7 @@ Event query endpoints:
 
 - The service layer orchestrates evaluation, persistence, audit, and event creation, while the rules remain isolated and easy to extend.
 - Rules are controlled by versioned database configuration, so thresholds, weights, and enablement can change without editing Java code.
+- The flow layer is controlled by a versioned JSON definition stored in the database, so customer routing can evolve without recompiling the application.
 - DTOs are separated from entities to keep the HTTP contract independent from persistence.
 - H2 is used to keep the project fully free and runnable out of the box.
 - Events are stored in the database as a simple outbox instead of using Kafka or RabbitMQ to keep the first version intentionally simple.
@@ -469,6 +543,7 @@ Event query endpoints:
 
 - Merchant-level risk signals and velocity checks
 - Rule configuration from database or YAML
+- Admin endpoints to inspect and switch active flow versions safely
 - Decision overrides and manual review workflow
 - Idempotency keys and stronger concurrency handling
 - OpenAPI documentation

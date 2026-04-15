@@ -47,12 +47,15 @@ public class FraudEventService {
                 assessment.transactionId(),
                 assessment.userId(),
                 assessment.configurationVersion(),
+                assessment.flowId(),
+                assessment.flowVersion(),
                 audit.reviewThreshold(),
                 audit.rejectThreshold(),
                 assessment.riskScore(),
                 assessment.decision(),
                 assessment.reasons().stream().map(Enum::name).toList(),
                 audit.ruleEvaluations(),
+                audit.decisionFlowTrace(),
                 assessment.evaluatedAt(),
                 assessment.evaluationTimeMs()
         );

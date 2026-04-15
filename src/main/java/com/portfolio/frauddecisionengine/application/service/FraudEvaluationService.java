@@ -9,31 +9,28 @@ import com.portfolio.frauddecisionengine.domain.FraudDecisionAudit;
 import com.portfolio.frauddecisionengine.domain.FraudEvaluationContext;
 import com.portfolio.frauddecisionengine.domain.ReasonCode;
 import com.portfolio.frauddecisionengine.domain.RuleConfiguration;
-import com.portfolio.frauddecisionengine.domain.RuleEvaluationTrace;
-import com.portfolio.frauddecisionengine.domain.RuleResult;
 import com.portfolio.frauddecisionengine.domain.TransactionData;
 import com.portfolio.frauddecisionengine.domain.TransactionStatus;
 import com.portfolio.frauddecisionengine.dto.FraudEvaluationRequest;
 import com.portfolio.frauddecisionengine.entity.FraudEventEntity;
 import com.portfolio.frauddecisionengine.entity.TransactionEntity;
 import com.portfolio.frauddecisionengine.event.FraudEventService;
+import com.portfolio.frauddecisionengine.flow.ActiveDecisionFlow;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowResult;
 import com.portfolio.frauddecisionengine.mapper.FraudDecisionMapper;
 import com.portfolio.frauddecisionengine.mapper.TransactionMapper;
 import com.portfolio.frauddecisionengine.repository.FraudDecisionRepository;
 import com.portfolio.frauddecisionengine.repository.TransactionRepository;
-import com.portfolio.frauddecisionengine.rules.FraudRule;
 import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class FraudEvaluationService {
 
-    private final List<FraudRule> fraudRules;
     private final TransactionRepository transactionRepository;
     private final FraudDecisionRepository fraudDecisionRepository;
     private final KnownDeviceLookupService knownDeviceLookupService;
@@ -43,6 +40,8 @@ public class FraudEvaluationService {
     private final FraudEventService fraudEventService;
     private final FraudAuditService fraudAuditService;
     private final FraudConfigurationService fraudConfigurationService;
+    private final DecisionFlowConfigurationService decisionFlowConfigurationService;
+    private final DecisionFlowEngine decisionFlowEngine;
     private final FraudMetricsService fraudMetricsService;
     private final PerformanceProperties performanceProperties;
     private final TransactionExecutionLockManager transactionExecutionLockManager;
@@ -50,7 +49,6 @@ public class FraudEvaluationService {
     private final Clock clock;
 
     public FraudEvaluationService(
-            List<FraudRule> fraudRules,
             TransactionRepository transactionRepository,
             FraudDecisionRepository fraudDecisionRepository,
             KnownDeviceLookupService knownDeviceLookupService,
@@ -60,12 +58,13 @@ public class FraudEvaluationService {
             FraudEventService fraudEventService,
             FraudAuditService fraudAuditService,
             FraudConfigurationService fraudConfigurationService,
+            DecisionFlowConfigurationService decisionFlowConfigurationService,
+            DecisionFlowEngine decisionFlowEngine,
             FraudMetricsService fraudMetricsService,
             PerformanceProperties performanceProperties,
             TransactionExecutionLockManager transactionExecutionLockManager,
             TransactionFingerprintService transactionFingerprintService,
             Clock clock) {
-        this.fraudRules = fraudRules;
         this.transactionRepository = transactionRepository;
         this.fraudDecisionRepository = fraudDecisionRepository;
         this.knownDeviceLookupService = knownDeviceLookupService;
@@ -75,6 +74,8 @@ public class FraudEvaluationService {
         this.fraudEventService = fraudEventService;
         this.fraudAuditService = fraudAuditService;
         this.fraudConfigurationService = fraudConfigurationService;
+        this.decisionFlowConfigurationService = decisionFlowConfigurationService;
+        this.decisionFlowEngine = decisionFlowEngine;
         this.fraudMetricsService = fraudMetricsService;
         this.performanceProperties = performanceProperties;
         this.transactionExecutionLockManager = transactionExecutionLockManager;
@@ -112,6 +113,8 @@ public class FraudEvaluationService {
                         entity.getTransactionId(),
                         existingTransaction.getUserId(),
                         entity.getConfigurationVersion(),
+                        entity.getFlowId(),
+                        entity.getFlowVersion(),
                         entity.getRiskScore(),
                         Decision.valueOf(entity.getDecision()),
                         entity.getReasons().stream().map(ReasonCode::valueOf).toList(),
@@ -133,6 +136,7 @@ public class FraudEvaluationService {
 
         long lookupStartNanos = System.nanoTime();
         ActiveFraudConfiguration activeConfiguration = fraudConfigurationService.getActiveConfiguration();
+        ActiveDecisionFlow activeDecisionFlow = decisionFlowConfigurationService.getActiveFlow();
         LocalDateTime evaluatedAt = LocalDateTime.now(clock);
         FraudEvaluationContext context = buildContext(transaction, evaluatedAt, activeConfiguration);
         fraudMetricsService.recordEvaluationPhaseDuration(
@@ -142,19 +146,12 @@ public class FraudEvaluationService {
         );
 
         long rulesStartNanos = System.nanoTime();
-        List<RuleEvaluationTrace> ruleEvaluations = evaluateRules(context, activeConfiguration);
-        List<RuleResult> matchedRules = matchedRules(ruleEvaluations);
+        DecisionFlowResult flowResult = decisionFlowEngine.execute(context, activeConfiguration, activeDecisionFlow);
         fraudMetricsService.recordEvaluationPhaseDuration(
                 "rules",
                 activeConfiguration.configurationVersion(),
                 Duration.ofNanos(System.nanoTime() - rulesStartNanos)
         );
-
-        int riskScore = matchedRules.stream()
-                .mapToInt(RuleResult::score)
-                .sum();
-
-        Decision decision = activeConfiguration.thresholds().decide(riskScore);
 
         long persistenceStartNanos = System.nanoTime();
         transactionRepository.save(transactionMapper.toEntity(
@@ -165,24 +162,22 @@ public class FraudEvaluationService {
         ));
         registerKnownDevice(transaction, evaluatedAt, context.knownDevice());
 
-        List<ReasonCode> reasons = matchedRules.stream()
-                .map(RuleResult::reasonCode)
-                .toList();
-
         long evaluationTimeMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
         FraudAssessment finalAssessment = new FraudAssessment(
                 transaction.transactionId(),
                 transaction.userId(),
                 activeConfiguration.configurationVersion(),
-                riskScore,
-                decision,
-                reasons,
+                flowResult.flowId(),
+                flowResult.flowVersion(),
+                flowResult.riskScore(),
+                flowResult.decision(),
+                flowResult.reasons(),
                 evaluatedAt,
                 evaluationTimeMs
         );
 
         fraudDecisionRepository.save(fraudDecisionMapper.toEntity(finalAssessment));
-        FraudDecisionAudit finalAudit = buildAudit(finalAssessment, activeConfiguration, ruleEvaluations);
+        FraudDecisionAudit finalAudit = buildAudit(finalAssessment, activeConfiguration, flowResult);
         FraudEventEntity eventEntity = fraudEventService.storeTransactionEvaluated(finalAssessment, finalAudit);
         fraudMetricsService.recordEvaluationPhaseDuration(
                 "persistence",
@@ -190,7 +185,8 @@ public class FraudEvaluationService {
                 Duration.ofNanos(System.nanoTime() - persistenceStartNanos)
         );
         fraudAuditService.logEvaluationCompleted(finalAssessment, finalAudit, eventEntity.getId());
-        fraudMetricsService.recordRuleMetrics(ruleEvaluations);
+        fraudMetricsService.recordRuleMetrics(flowResult.ruleEvaluations());
+        fraudMetricsService.recordFlowMetrics(flowResult);
         fraudMetricsService.recordDecisionMetrics(timerSample, finalAssessment);
 
         if (finalAssessment.evaluationTimeMs() >= performanceProperties.getSlowEvaluationThresholdMs()) {
@@ -234,70 +230,10 @@ public class FraudEvaluationService {
                 .orElse(0L);
     }
 
-    private List<RuleEvaluationTrace> evaluateRules(
-            FraudEvaluationContext context,
-            ActiveFraudConfiguration activeConfiguration) {
-        return fraudRules.stream()
-                .map(rule -> activeConfiguration.findRule(rule.reasonCode())
-                        .map(configuration -> evaluateRule(rule, context, configuration))
-                        .orElse(null))
-                .filter(result -> result != null)
-                .toList();
-    }
-
-    private RuleEvaluationTrace evaluateRule(
-            FraudRule rule,
-            FraudEvaluationContext context,
-            RuleConfiguration configuration) {
-        if (!configuration.enabled()) {
-            return new RuleEvaluationTrace(
-                    rule.reasonCode(),
-                    configuration.configurationVersion(),
-                    false,
-                    false,
-                    configuration.weight(),
-                    0,
-                    0,
-                    configuration.parameters()
-            );
-        }
-
-        long startedAt = System.nanoTime();
-        RuleResult result = rule.evaluate(context, configuration);
-        long executionTimeMicros = Duration.ofNanos(System.nanoTime() - startedAt).toNanos() / 1_000;
-        RuleEvaluationTrace trace = new RuleEvaluationTrace(
-                rule.reasonCode(),
-                configuration.configurationVersion(),
-                true,
-                result.matched(),
-                configuration.weight(),
-                result.matched() ? result.score() : 0,
-                executionTimeMicros,
-                configuration.parameters()
-        );
-
-        if (Duration.ofNanos(executionTimeMicros * 1_000).toMillis() >= performanceProperties.getSlowRuleThresholdMs()) {
-            fraudAuditService.logSlowRule(
-                    context.transaction().transactionId(),
-                    trace,
-                    performanceProperties.getSlowRuleThresholdMs()
-            );
-        }
-
-        return trace;
-    }
-
-    private List<RuleResult> matchedRules(List<RuleEvaluationTrace> ruleEvaluations) {
-        return ruleEvaluations.stream()
-                .filter(RuleEvaluationTrace::matched)
-                .map(trace -> RuleResult.matched(trace.reasonCode(), trace.contributedScore()))
-                .toList();
-    }
-
     private FraudDecisionAudit buildAudit(
             FraudAssessment assessment,
             ActiveFraudConfiguration activeConfiguration,
-            List<RuleEvaluationTrace> ruleEvaluations) {
+            DecisionFlowResult flowResult) {
         return new FraudDecisionAudit(
                 assessment.transactionId(),
                 assessment.userId(),
@@ -306,7 +242,8 @@ public class FraudEvaluationService {
                 activeConfiguration.thresholds().rejectThreshold(),
                 assessment.riskScore(),
                 assessment.decision(),
-                ruleEvaluations,
+                flowResult.ruleEvaluations(),
+                flowResult.decisionFlowTrace(),
                 assessment.evaluatedAt(),
                 assessment.evaluationTimeMs()
         );

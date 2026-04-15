@@ -2,6 +2,8 @@ package com.portfolio.frauddecisionengine.application.service;
 
 import com.portfolio.frauddecisionengine.domain.FraudAssessment;
 import com.portfolio.frauddecisionengine.domain.RuleEvaluationTrace;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowResult;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowTraceStep;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -60,6 +62,8 @@ public class FraudMetricsService {
                 .description("Execution time for fraud evaluations")
                 .tag("decision", assessment.decision().name())
                 .tag("configurationVersion", Integer.toString(assessment.configurationVersion()))
+                .tag("flowId", assessment.flowId())
+                .tag("flowVersion", Integer.toString(assessment.flowVersion()))
                 .publishPercentileHistogram()
                 .publishPercentiles(0.5, 0.95, 0.99)
                 .register(meterRegistry));
@@ -68,6 +72,8 @@ public class FraudMetricsService {
                 .description("Total evaluated transactions")
                 .tag("decision", assessment.decision().name())
                 .tag("configurationVersion", Integer.toString(assessment.configurationVersion()))
+                .tag("flowId", assessment.flowId())
+                .tag("flowVersion", Integer.toString(assessment.flowVersion()))
                 .register(meterRegistry)
                 .increment();
     }
@@ -88,7 +94,31 @@ public class FraudMetricsService {
                 .description("Total idempotent replays of previous fraud evaluations")
                 .tag("decision", assessment.decision().name())
                 .tag("configurationVersion", Integer.toString(assessment.configurationVersion()))
+                .tag("flowId", assessment.flowId())
+                .tag("flowVersion", Integer.toString(assessment.flowVersion()))
                 .register(meterRegistry)
                 .increment();
+    }
+
+    public void recordFlowMetrics(DecisionFlowResult decisionFlowResult) {
+        Counter.builder("fraud.flow.execution.total")
+                .description("Total executed decision flows")
+                .tag("flowId", decisionFlowResult.flowId())
+                .tag("flowVersion", Integer.toString(decisionFlowResult.flowVersion()))
+                .tag("decision", decisionFlowResult.decision().name())
+                .register(meterRegistry)
+                .increment();
+
+        for (DecisionFlowTraceStep step : decisionFlowResult.decisionFlowTrace().steps()) {
+            Counter.builder("fraud.flow.node.executions.total")
+                    .description("Total executed decision flow nodes")
+                    .tag("flowId", decisionFlowResult.flowId())
+                    .tag("flowVersion", Integer.toString(decisionFlowResult.flowVersion()))
+                    .tag("nodeId", step.nodeId())
+                    .tag("nodeType", step.nodeType().name())
+                    .tag("outcome", step.outcome())
+                    .register(meterRegistry)
+                    .increment();
+        }
     }
 }

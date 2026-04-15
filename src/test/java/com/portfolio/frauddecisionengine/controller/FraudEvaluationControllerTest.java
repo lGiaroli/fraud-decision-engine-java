@@ -60,6 +60,8 @@ class FraudEvaluationControllerTest {
                 "tx-1001",
                 "user-55",
                 2,
+                "customer-segment-fraud-flow",
+                1,
                 72,
                 Decision.REJECT,
                 List.of(ReasonCode.HIGH_AMOUNT, ReasonCode.NEW_DEVICE, ReasonCode.FOREIGN_COUNTRY),
@@ -78,6 +80,8 @@ class FraudEvaluationControllerTest {
                 .andExpect(header().exists(RequestTracingFilter.TRACE_ID_HEADER))
                 .andExpect(jsonPath("$.transactionId").value("tx-1001"))
                 .andExpect(jsonPath("$.configurationVersion").value(2))
+                .andExpect(jsonPath("$.flowId").value("customer-segment-fraud-flow"))
+                .andExpect(jsonPath("$.flowVersion").value(1))
                 .andExpect(jsonPath("$.decision").value("REJECT"))
                 .andExpect(jsonPath("$.riskScore").value(72))
                 .andExpect(jsonPath("$.reasons[0]").value("HIGH_AMOUNT"));
@@ -117,6 +121,8 @@ class FraudEvaluationControllerTest {
                 .thenReturn(new FraudDecisionResponse(
                         "tx-1001",
                         1,
+                        "customer-segment-fraud-flow",
+                        1,
                         "REVIEW",
                         50,
                         List.of("HIGH_AMOUNT", "NEW_DEVICE"),
@@ -127,6 +133,7 @@ class FraudEvaluationControllerTest {
         mockMvc.perform(get("/api/v1/fraud/decisions/tx-1001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configurationVersion").value(1))
+                .andExpect(jsonPath("$.flowId").value("customer-segment-fraud-flow"))
                 .andExpect(jsonPath("$.decision").value("REVIEW"))
                 .andExpect(jsonPath("$.riskScore").value(50));
     }

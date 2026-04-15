@@ -7,6 +7,8 @@ public record FraudAssessment(
         String transactionId,
         String userId,
         int configurationVersion,
+        String flowId,
+        int flowVersion,
         int riskScore,
         Decision decision,
         List<ReasonCode> reasons,

@@ -31,6 +31,12 @@ public class FraudDecisionEntity {
     @Column(name = "configuration_version", nullable = false)
     private int configurationVersion;
 
+    @Column(name = "flow_id", nullable = false, length = 128)
+    private String flowId;
+
+    @Column(name = "flow_version", nullable = false)
+    private int flowVersion;
+
     @Column(nullable = false, length = 16)
     private String decision;
 
@@ -52,6 +58,8 @@ public class FraudDecisionEntity {
             String transactionId,
             int riskScore,
             int configurationVersion,
+            String flowId,
+            int flowVersion,
             String decision,
             List<String> reasons,
             LocalDateTime evaluatedAt,
@@ -60,6 +68,8 @@ public class FraudDecisionEntity {
         this.transactionId = transactionId;
         this.riskScore = riskScore;
         this.configurationVersion = configurationVersion;
+        this.flowId = flowId;
+        this.flowVersion = flowVersion;
         this.decision = decision;
         this.reasons = reasons;
         this.evaluatedAt = evaluatedAt;
@@ -96,6 +106,22 @@ public class FraudDecisionEntity {
 
     public void setConfigurationVersion(int configurationVersion) {
         this.configurationVersion = configurationVersion;
+    }
+
+    public String getFlowId() {
+        return flowId;
+    }
+
+    public void setFlowId(String flowId) {
+        this.flowId = flowId;
+    }
+
+    public int getFlowVersion() {
+        return flowVersion;
+    }
+
+    public void setFlowVersion(int flowVersion) {
+        this.flowVersion = flowVersion;
     }
 
     public String getDecision() {

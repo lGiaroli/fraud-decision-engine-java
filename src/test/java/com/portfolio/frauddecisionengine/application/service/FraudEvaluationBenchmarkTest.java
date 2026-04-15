@@ -19,6 +19,12 @@ import com.portfolio.frauddecisionengine.entity.TransactionEntity;
 import com.portfolio.frauddecisionengine.event.EventAggregateType;
 import com.portfolio.frauddecisionengine.event.EventPublicationStatus;
 import com.portfolio.frauddecisionengine.event.FraudEventService;
+import com.portfolio.frauddecisionengine.flow.ActiveDecisionFlow;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowConditionDefinition;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowConditionType;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowNodeDefinition;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowNodeType;
+import com.portfolio.frauddecisionengine.flow.FlowDecisionStrategy;
 import com.portfolio.frauddecisionengine.mapper.FraudDecisionMapper;
 import com.portfolio.frauddecisionengine.mapper.TransactionMapper;
 import com.portfolio.frauddecisionengine.repository.BlacklistedIpRepository;
@@ -29,6 +35,7 @@ import com.portfolio.frauddecisionengine.rules.BlacklistedIpRule;
 import com.portfolio.frauddecisionengine.rules.ForeignCountryRule;
 import com.portfolio.frauddecisionengine.rules.FraudRule;
 import com.portfolio.frauddecisionengine.rules.HighAmountRule;
+import com.portfolio.frauddecisionengine.rules.MissingAtaDocumentationRule;
 import com.portfolio.frauddecisionengine.rules.NewDeviceRule;
 import com.portfolio.frauddecisionengine.rules.RapidRepeatTransactionsRule;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -71,6 +78,9 @@ class FraudEvaluationBenchmarkTest {
     @Mock
     private FraudConfigurationService fraudConfigurationService;
 
+    @Mock
+    private DecisionFlowConfigurationService decisionFlowConfigurationService;
+
     @Test
     void shouldPrintSimplePerformanceBaseline() {
         int warmupIterations = Integer.getInteger("fraud.benchmark.warmup", 100);
@@ -81,12 +91,18 @@ class FraudEvaluationBenchmarkTest {
                 new NewDeviceRule(),
                 new ForeignCountryRule(),
                 new RapidRepeatTransactionsRule(),
-                new BlacklistedIpRule()
+                new BlacklistedIpRule(),
+                new MissingAtaDocumentationRule()
         );
 
         Clock clock = Clock.fixed(Instant.parse("2026-04-15T10:22:00Z"), ZoneOffset.UTC);
-        FraudEvaluationService service = new FraudEvaluationService(
+        PerformanceProperties performanceProperties = new PerformanceProperties();
+        RuleExecutionService ruleExecutionService = new RuleExecutionService(
                 rules,
+                fraudAuditService,
+                performanceProperties
+        );
+        FraudEvaluationService service = new FraudEvaluationService(
                 transactionRepository,
                 fraudDecisionRepository,
                 new KnownDeviceLookupService(knownDeviceRepository),
@@ -96,8 +112,10 @@ class FraudEvaluationBenchmarkTest {
                 fraudEventService,
                 fraudAuditService,
                 fraudConfigurationService,
+                decisionFlowConfigurationService,
+                new DecisionFlowEngine(ruleExecutionService),
                 new FraudMetricsService(new SimpleMeterRegistry()),
-                new PerformanceProperties(),
+                performanceProperties,
                 new TransactionExecutionLockManager(),
                 new TransactionFingerprintService(),
                 clock
@@ -126,6 +144,7 @@ class FraudEvaluationBenchmarkTest {
 
         when(transactionRepository.findByTransactionId(any())).thenReturn(java.util.Optional.empty());
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration());
+        when(decisionFlowConfigurationService.getActiveFlow()).thenReturn(defaultDecisionFlow());
         when(knownDeviceRepository.existsByUserIdAndDeviceId(any(), any())).thenReturn(true);
         when(blacklistedIpRepository.existsByIpAddress(any())).thenReturn(false);
         when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
@@ -178,7 +197,9 @@ class FraudEvaluationBenchmarkTest {
                 "WEB",
                 "AR",
                 "dev-known",
-                "192.168.0.10"
+                "192.168.0.10",
+                null,
+                java.util.Map.of()
         );
     }
 
@@ -195,8 +216,71 @@ class FraudEvaluationBenchmarkTest {
                                 "transactionCountThreshold", "3",
                                 "lookbackMinutes", "5"
                         )),
-                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of())
+                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of()),
+                        new RuleConfiguration(ReasonCode.MISSING_ATA_DOCUMENTATION, version, true, 45, java.util.Map.of(
+                                "documentFlag", "ATA_DOCUMENTATION"
+                        ))
                 ).stream().collect(java.util.stream.Collectors.toMap(RuleConfiguration::reasonCode, configuration -> configuration))
+        );
+    }
+
+    private ActiveDecisionFlow defaultDecisionFlow() {
+        return new ActiveDecisionFlow(
+                "customer-segment-fraud-flow",
+                1,
+                "customer-segment-router",
+                List.of(
+                        new DecisionFlowNodeDefinition(
+                                "customer-segment-router",
+                                DecisionFlowNodeType.BRANCH,
+                                new DecisionFlowConditionDefinition(
+                                        DecisionFlowConditionType.CUSTOMER_TYPE_EQUALS,
+                                        "customerType",
+                                        "ATA"
+                                ),
+                                "ata-document-rules",
+                                "base-risk-rules",
+                                List.of(),
+                                null,
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "ata-document-rules",
+                                DecisionFlowNodeType.RULE_SET,
+                                null,
+                                null,
+                                null,
+                                List.of(ReasonCode.MISSING_ATA_DOCUMENTATION),
+                                "base-risk-rules",
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "base-risk-rules",
+                                DecisionFlowNodeType.RULE_SET,
+                                null,
+                                null,
+                                null,
+                                List.of(
+                                        ReasonCode.HIGH_AMOUNT,
+                                        ReasonCode.NEW_DEVICE,
+                                        ReasonCode.FOREIGN_COUNTRY,
+                                        ReasonCode.RAPID_REPEAT_TRANSACTIONS,
+                                        ReasonCode.BLACKLISTED_IP
+                                ),
+                                "score-decision",
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "score-decision",
+                                DecisionFlowNodeType.DECISION,
+                                null,
+                                null,
+                                null,
+                                List.of(),
+                                null,
+                                FlowDecisionStrategy.SCORE_THRESHOLDS
+                        )
+                ).stream().collect(java.util.stream.Collectors.toMap(DecisionFlowNodeDefinition::nodeId, node -> node))
         );
     }
 }

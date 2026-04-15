@@ -17,6 +17,8 @@ public class FraudDecisionMapper {
                 assessment.transactionId(),
                 assessment.riskScore(),
                 assessment.configurationVersion(),
+                assessment.flowId(),
+                assessment.flowVersion(),
                 assessment.decision().name(),
                 toReasonNames(assessment),
                 assessment.evaluatedAt(),
@@ -28,6 +30,8 @@ public class FraudDecisionMapper {
         return new FraudDecisionResponse(
                 assessment.transactionId(),
                 assessment.configurationVersion(),
+                assessment.flowId(),
+                assessment.flowVersion(),
                 assessment.decision().name(),
                 assessment.riskScore(),
                 toReasonNames(assessment),
@@ -40,6 +44,8 @@ public class FraudDecisionMapper {
         return new FraudDecisionResponse(
                 entity.getTransactionId(),
                 entity.getConfigurationVersion(),
+                entity.getFlowId(),
+                entity.getFlowVersion(),
                 entity.getDecision(),
                 entity.getRiskScore(),
                 entity.getReasons(),

@@ -20,6 +20,7 @@ public class ApplicationConfig {
     public CacheManager cacheManager() {
         return new ConcurrentMapCacheManager(
                 "activeFraudConfiguration",
+                "activeDecisionFlow",
                 "blacklistedIpExists",
                 "knownDeviceExists"
         );

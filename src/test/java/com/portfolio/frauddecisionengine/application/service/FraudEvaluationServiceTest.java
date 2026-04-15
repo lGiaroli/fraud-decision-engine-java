@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.portfolio.frauddecisionengine.audit.FraudAuditService;
 import com.portfolio.frauddecisionengine.config.PerformanceProperties;
 import com.portfolio.frauddecisionengine.domain.ActiveFraudConfiguration;
+import com.portfolio.frauddecisionengine.domain.CustomerType;
 import com.portfolio.frauddecisionengine.domain.Decision;
 import com.portfolio.frauddecisionengine.domain.DecisionThresholdConfiguration;
 import com.portfolio.frauddecisionengine.domain.FraudAssessment;
@@ -25,6 +26,12 @@ import com.portfolio.frauddecisionengine.event.EventAggregateType;
 import com.portfolio.frauddecisionengine.event.EventPublicationStatus;
 import com.portfolio.frauddecisionengine.event.FraudEventService;
 import com.portfolio.frauddecisionengine.exception.TransactionPayloadConflictException;
+import com.portfolio.frauddecisionengine.flow.ActiveDecisionFlow;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowConditionDefinition;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowConditionType;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowNodeDefinition;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowNodeType;
+import com.portfolio.frauddecisionengine.flow.FlowDecisionStrategy;
 import com.portfolio.frauddecisionengine.mapper.FraudDecisionMapper;
 import com.portfolio.frauddecisionengine.mapper.TransactionMapper;
 import com.portfolio.frauddecisionengine.repository.BlacklistedIpRepository;
@@ -35,6 +42,7 @@ import com.portfolio.frauddecisionengine.rules.BlacklistedIpRule;
 import com.portfolio.frauddecisionengine.rules.ForeignCountryRule;
 import com.portfolio.frauddecisionengine.rules.FraudRule;
 import com.portfolio.frauddecisionengine.rules.HighAmountRule;
+import com.portfolio.frauddecisionengine.rules.MissingAtaDocumentationRule;
 import com.portfolio.frauddecisionengine.rules.NewDeviceRule;
 import com.portfolio.frauddecisionengine.rules.RapidRepeatTransactionsRule;
 import io.micrometer.core.instrument.Counter;
@@ -46,6 +54,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,6 +85,9 @@ class FraudEvaluationServiceTest {
     @Mock
     private FraudConfigurationService fraudConfigurationService;
 
+    @Mock
+    private DecisionFlowConfigurationService decisionFlowConfigurationService;
+
     private TransactionExecutionLockManager transactionExecutionLockManager;
     private TransactionFingerprintService transactionFingerprintService;
     private SimpleMeterRegistry meterRegistry;
@@ -89,16 +101,23 @@ class FraudEvaluationServiceTest {
                 new NewDeviceRule(),
                 new ForeignCountryRule(),
                 new RapidRepeatTransactionsRule(),
-                new BlacklistedIpRule()
+                new BlacklistedIpRule(),
+                new MissingAtaDocumentationRule()
         );
 
         Clock clock = Clock.fixed(Instant.parse("2026-04-15T10:22:00Z"), ZoneOffset.UTC);
         transactionExecutionLockManager = new TransactionExecutionLockManager();
         transactionFingerprintService = new TransactionFingerprintService();
         meterRegistry = new SimpleMeterRegistry();
+        PerformanceProperties performanceProperties = new PerformanceProperties();
+        RuleExecutionService ruleExecutionService = new RuleExecutionService(
+                rules,
+                fraudAuditService,
+                performanceProperties
+        );
+        DecisionFlowEngine decisionFlowEngine = new DecisionFlowEngine(ruleExecutionService);
 
         fraudEvaluationService = new FraudEvaluationService(
-                rules,
                 transactionRepository,
                 fraudDecisionRepository,
                 new KnownDeviceLookupService(knownDeviceRepository),
@@ -108,8 +127,10 @@ class FraudEvaluationServiceTest {
                 fraudEventService,
                 fraudAuditService,
                 fraudConfigurationService,
+                decisionFlowConfigurationService,
+                decisionFlowEngine,
                 new FraudMetricsService(meterRegistry),
-                new PerformanceProperties(),
+                performanceProperties,
                 transactionExecutionLockManager,
                 transactionFingerprintService,
                 clock
@@ -137,6 +158,7 @@ class FraudEvaluationServiceTest {
                         null,
                         LocalDateTime.of(2026, 4, 15, 10, 22)
                 ));
+        lenient().when(decisionFlowConfigurationService.getActiveFlow()).thenReturn(defaultDecisionFlow());
     }
 
     @Test
@@ -153,6 +175,8 @@ class FraudEvaluationServiceTest {
 
         assertThat(result.decision()).isEqualTo(Decision.APPROVE);
         assertThat(result.configurationVersion()).isEqualTo(1);
+        assertThat(result.flowId()).isEqualTo("customer-segment-fraud-flow");
+        assertThat(result.flowVersion()).isEqualTo(1);
         assertThat(result.riskScore()).isZero();
         assertThat(result.reasons()).isEmpty();
     }
@@ -174,15 +198,24 @@ class FraudEvaluationServiceTest {
         assertThat(result.reasons()).containsExactly(ReasonCode.HIGH_AMOUNT, ReasonCode.NEW_DEVICE);
         Counter decisionCounter = meterRegistry.get("fraud.evaluation.total")
                 .tag("decision", "REVIEW")
+                .tag("flowId", "customer-segment-fraud-flow")
+                .tag("flowVersion", "1")
                 .counter();
         Counter matchedHighAmount = meterRegistry.get("fraud.rule.triggered.total")
                 .tag("rule", "HIGH_AMOUNT")
+                .counter();
+        Counter flowCounter = meterRegistry.get("fraud.flow.execution.total")
+                .tag("flowId", "customer-segment-fraud-flow")
+                .tag("flowVersion", "1")
+                .tag("decision", "REVIEW")
                 .counter();
         Timer ruleTimer = meterRegistry.get("fraud.rule.duration")
                 .tag("rule", "HIGH_AMOUNT")
                 .timer();
         Timer decisionTimer = meterRegistry.get("fraud.evaluation.duration")
                 .tag("decision", "REVIEW")
+                .tag("flowId", "customer-segment-fraud-flow")
+                .tag("flowVersion", "1")
                 .timer();
         Timer lookupTimer = meterRegistry.get("fraud.evaluation.phase.duration")
                 .tag("phase", "lookup")
@@ -196,6 +229,7 @@ class FraudEvaluationServiceTest {
 
         assertThat(decisionCounter.count()).isEqualTo(1.0d);
         assertThat(matchedHighAmount.count()).isEqualTo(1.0d);
+        assertThat(flowCounter.count()).isEqualTo(1.0d);
         assertThat(ruleTimer.count()).isGreaterThanOrEqualTo(1L);
         assertThat(decisionTimer.count()).isEqualTo(1L);
         assertThat(lookupTimer.count()).isEqualTo(1L);
@@ -223,6 +257,35 @@ class FraudEvaluationServiceTest {
                 ReasonCode.NEW_DEVICE,
                 ReasonCode.FOREIGN_COUNTRY
         );
+    }
+
+    @Test
+    void shouldRouteAtaCustomerThroughDocumentaryBranch() {
+        FraudEvaluationRequest request = new FraudEvaluationRequest(
+                "tx-ata-review",
+                "user-ata",
+                new BigDecimal("1500"),
+                "ARS",
+                "MERC-01",
+                "WEB",
+                "AR",
+                "dev-ata",
+                "192.168.0.25",
+                CustomerType.ATA,
+                Map.of("ATA_DOCUMENTATION", false)
+        );
+
+        when(transactionRepository.findByTransactionId("tx-ata-review")).thenReturn(java.util.Optional.empty());
+        when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(1, 40, 70));
+        when(knownDeviceRepository.existsByUserIdAndDeviceId("user-ata", "dev-ata")).thenReturn(true);
+        when(blacklistedIpRepository.existsByIpAddress("192.168.0.25")).thenReturn(false);
+        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+
+        FraudAssessment result = fraudEvaluationService.evaluate(request);
+
+        assertThat(result.decision()).isEqualTo(Decision.REVIEW);
+        assertThat(result.riskScore()).isEqualTo(45);
+        assertThat(result.reasons()).containsExactly(ReasonCode.MISSING_ATA_DOCUMENTATION);
     }
 
     @Test
@@ -276,6 +339,8 @@ class FraudEvaluationServiceTest {
                         "AR",
                         "dev-001",
                         "192.168.0.10",
+                        "STANDARD",
+                        Map.of(),
                         fingerprint,
                         TransactionStatus.COMPLETED,
                         LocalDateTime.of(2026, 4, 15, 10, 20)
@@ -285,6 +350,8 @@ class FraudEvaluationServiceTest {
                         50L,
                         "tx-replay",
                         20,
+                        1,
+                        "customer-segment-fraud-flow",
                         1,
                         "APPROVE",
                         List.of("NEW_DEVICE"),
@@ -300,6 +367,8 @@ class FraudEvaluationServiceTest {
         assertThat(result.reasons()).containsExactly(ReasonCode.NEW_DEVICE);
         Counter replayCounter = meterRegistry.get("fraud.evaluation.replay.total")
                 .tag("decision", "APPROVE")
+                .tag("flowId", "customer-segment-fraud-flow")
+                .tag("flowVersion", "1")
                 .counter();
         assertThat(replayCounter.count()).isEqualTo(1.0d);
     }
@@ -320,6 +389,8 @@ class FraudEvaluationServiceTest {
                         "AR",
                         "dev-other",
                         "192.168.0.99",
+                        "STANDARD",
+                        Map.of(),
                         "another-hash",
                         TransactionStatus.COMPLETED,
                         LocalDateTime.of(2026, 4, 15, 10, 20)
@@ -346,7 +417,9 @@ class FraudEvaluationServiceTest {
                 "WEB",
                 country,
                 deviceId,
-                ipAddress
+                ipAddress,
+                null,
+                Map.of()
         );
     }
 
@@ -362,7 +435,10 @@ class FraudEvaluationServiceTest {
                                 "transactionCountThreshold", "3",
                                 "lookbackMinutes", "5"
                         )),
-                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of())
+                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of()),
+                        new RuleConfiguration(ReasonCode.MISSING_ATA_DOCUMENTATION, version, true, 45, java.util.Map.of(
+                                "documentFlag", "ATA_DOCUMENTATION"
+                        ))
                 ).stream().collect(java.util.stream.Collectors.toMap(RuleConfiguration::reasonCode, configuration -> configuration))
         );
     }
@@ -380,8 +456,71 @@ class FraudEvaluationServiceTest {
                                 "transactionCountThreshold", "3",
                                 "lookbackMinutes", "5"
                         )),
-                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of())
+                        new RuleConfiguration(ReasonCode.BLACKLISTED_IP, version, true, 40, java.util.Map.of()),
+                        new RuleConfiguration(ReasonCode.MISSING_ATA_DOCUMENTATION, version, true, 45, java.util.Map.of(
+                                "documentFlag", "ATA_DOCUMENTATION"
+                        ))
                 ).stream().collect(java.util.stream.Collectors.toMap(RuleConfiguration::reasonCode, configuration -> configuration))
+        );
+    }
+
+    private ActiveDecisionFlow defaultDecisionFlow() {
+        return new ActiveDecisionFlow(
+                "customer-segment-fraud-flow",
+                1,
+                "customer-segment-router",
+                List.of(
+                        new DecisionFlowNodeDefinition(
+                                "customer-segment-router",
+                                DecisionFlowNodeType.BRANCH,
+                                new DecisionFlowConditionDefinition(
+                                        DecisionFlowConditionType.CUSTOMER_TYPE_EQUALS,
+                                        "customerType",
+                                        "ATA"
+                                ),
+                                "ata-document-rules",
+                                "base-risk-rules",
+                                List.of(),
+                                null,
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "ata-document-rules",
+                                DecisionFlowNodeType.RULE_SET,
+                                null,
+                                null,
+                                null,
+                                List.of(ReasonCode.MISSING_ATA_DOCUMENTATION),
+                                "base-risk-rules",
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "base-risk-rules",
+                                DecisionFlowNodeType.RULE_SET,
+                                null,
+                                null,
+                                null,
+                                List.of(
+                                        ReasonCode.HIGH_AMOUNT,
+                                        ReasonCode.NEW_DEVICE,
+                                        ReasonCode.FOREIGN_COUNTRY,
+                                        ReasonCode.RAPID_REPEAT_TRANSACTIONS,
+                                        ReasonCode.BLACKLISTED_IP
+                                ),
+                                "score-decision",
+                                null
+                        ),
+                        new DecisionFlowNodeDefinition(
+                                "score-decision",
+                                DecisionFlowNodeType.DECISION,
+                                null,
+                                null,
+                                null,
+                                List.of(),
+                                null,
+                                FlowDecisionStrategy.SCORE_THRESHOLDS
+                        )
+                ).stream().collect(java.util.stream.Collectors.toMap(DecisionFlowNodeDefinition::nodeId, node -> node))
         );
     }
 }

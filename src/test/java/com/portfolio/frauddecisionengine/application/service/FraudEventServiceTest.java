@@ -14,6 +14,9 @@ import com.portfolio.frauddecisionengine.entity.FraudEventEntity;
 import com.portfolio.frauddecisionengine.event.EventAggregateType;
 import com.portfolio.frauddecisionengine.event.EventPublicationStatus;
 import com.portfolio.frauddecisionengine.event.FraudEventService;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowNodeType;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowTrace;
+import com.portfolio.frauddecisionengine.flow.DecisionFlowTraceStep;
 import com.portfolio.frauddecisionengine.repository.FraudEventRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -51,6 +54,8 @@ class FraudEventServiceTest {
                 "tx-1001",
                 "user-55",
                 3,
+                "customer-segment-fraud-flow",
+                1,
                 72,
                 Decision.REJECT,
                 List.of(ReasonCode.HIGH_AMOUNT, ReasonCode.NEW_DEVICE),
@@ -75,6 +80,16 @@ class FraudEventServiceTest {
                         250,
                         Map.of("amountThreshold", "100000")
                 )),
+                new DecisionFlowTrace(
+                        "customer-segment-fraud-flow",
+                        1,
+                        List.of(new DecisionFlowTraceStep(
+                                "score-decision",
+                                DecisionFlowNodeType.DECISION,
+                                "REJECT",
+                                Map.of("riskScore", "72")
+                        ))
+                ),
                 LocalDateTime.of(2026, 4, 15, 10, 22),
                 14
         );
@@ -94,6 +109,8 @@ class FraudEventServiceTest {
         assertThat(savedEvent.getPayload()).contains("\"aggregateId\":\"tx-1001\"");
         assertThat(savedEvent.getPayload()).contains("\"payload\"");
         assertThat(savedEvent.getPayload()).contains("\"evaluationTimeMs\":14");
+        assertThat(savedEvent.getPayload()).contains("\"flowId\":\"customer-segment-fraud-flow\"");
+        assertThat(savedEvent.getPayload()).contains("\"decisionFlowTrace\"");
     }
 
     @Test

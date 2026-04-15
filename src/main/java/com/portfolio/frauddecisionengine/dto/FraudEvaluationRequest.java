@@ -1,9 +1,11 @@
 package com.portfolio.frauddecisionengine.dto;
 
+import com.portfolio.frauddecisionengine.domain.CustomerType;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.util.Map;
 
 public record FraudEvaluationRequest(
         @NotBlank(message = "transactionId is required")
@@ -24,7 +26,9 @@ public record FraudEvaluationRequest(
         @NotBlank(message = "deviceId is required")
         String deviceId,
         @NotBlank(message = "ipAddress is required")
-        String ipAddress
+        String ipAddress,
+        CustomerType customerType,
+        Map<String, Boolean> documentFlags
 ) {
 }
 

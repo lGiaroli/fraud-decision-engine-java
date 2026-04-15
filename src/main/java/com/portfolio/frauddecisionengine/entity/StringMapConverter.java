@@ -18,7 +18,7 @@ public class StringMapConverter implements AttributeConverter<Map<String, String
         try {
             return OBJECT_MAPPER.writeValueAsString(attribute == null ? Map.of() : attribute);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Could not serialize rule parameters", exception);
+            throw new IllegalStateException("Could not serialize string map attribute", exception);
         }
     }
 
@@ -31,7 +31,7 @@ public class StringMapConverter implements AttributeConverter<Map<String, String
         try {
             return OBJECT_MAPPER.readValue(dbData, MAP_TYPE);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Could not deserialize rule parameters", exception);
+            throw new IllegalStateException("Could not deserialize string map attribute", exception);
         }
     }
 }

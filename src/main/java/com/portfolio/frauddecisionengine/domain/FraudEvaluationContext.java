@@ -9,5 +9,13 @@ public record FraudEvaluationContext(
         long recentTransactionCount,
         LocalDateTime evaluatedAt
 ) {
+
+    public CustomerType customerType() {
+        return transaction.customerType();
+    }
+
+    public boolean hasDocumentFlag(String flagName) {
+        return transaction.hasDocumentFlag(flagName);
+    }
 }
 

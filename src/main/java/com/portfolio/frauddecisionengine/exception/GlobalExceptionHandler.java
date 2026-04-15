@@ -83,6 +83,13 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(InvalidDecisionFlowConfigurationException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidDecisionFlowConfiguration(
+            InvalidDecisionFlowConfigurationException exception,
+            HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage(), request, Map.of());
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleMissingRoute(
             NoResourceFoundException exception,

@@ -1,5 +1,6 @@
 package com.portfolio.frauddecisionengine.domain;
 
+import com.portfolio.frauddecisionengine.flow.DecisionFlowTrace;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -12,6 +13,7 @@ public record FraudDecisionAudit(
         int riskScore,
         Decision decision,
         List<RuleEvaluationTrace> ruleEvaluations,
+        DecisionFlowTrace decisionFlowTrace,
         LocalDateTime evaluatedAt,
         long evaluationTimeMs
 ) {

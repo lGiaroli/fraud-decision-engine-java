@@ -2,6 +2,7 @@ package com.portfolio.frauddecisionengine.entity;
 
 import com.portfolio.frauddecisionengine.domain.TransactionStatus;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -9,9 +10,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Entity
 @Table(name = "transactions", indexes = {
@@ -51,6 +54,14 @@ public class TransactionEntity {
     @Column(name = "ip_address", nullable = false, length = 64)
     private String ipAddress;
 
+    @Column(name = "customer_type", nullable = false, length = 32)
+    private String customerType;
+
+    @Lob
+    @Convert(converter = StringMapConverter.class)
+    @Column(name = "document_flags", nullable = false)
+    private Map<String, String> documentFlags;
+
     @Column(name = "request_hash", nullable = false, length = 64)
     private String requestHash;
 
@@ -75,6 +86,8 @@ public class TransactionEntity {
             String country,
             String deviceId,
             String ipAddress,
+            String customerType,
+            Map<String, String> documentFlags,
             String requestHash,
             TransactionStatus status,
             LocalDateTime createdAt) {
@@ -88,6 +101,8 @@ public class TransactionEntity {
         this.country = country;
         this.deviceId = deviceId;
         this.ipAddress = ipAddress;
+        this.customerType = customerType;
+        this.documentFlags = documentFlags;
         this.requestHash = requestHash;
         this.status = status;
         this.createdAt = createdAt;
@@ -171,6 +186,22 @@ public class TransactionEntity {
 
     public void setIpAddress(String ipAddress) {
         this.ipAddress = ipAddress;
+    }
+
+    public String getCustomerType() {
+        return customerType;
+    }
+
+    public void setCustomerType(String customerType) {
+        this.customerType = customerType;
+    }
+
+    public Map<String, String> getDocumentFlags() {
+        return documentFlags;
+    }
+
+    public void setDocumentFlags(Map<String, String> documentFlags) {
+        this.documentFlags = documentFlags;
     }
 
     public String getRequestHash() {

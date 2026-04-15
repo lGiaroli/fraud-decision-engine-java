@@ -2,6 +2,7 @@ package com.portfolio.frauddecisionengine.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.portfolio.frauddecisionengine.domain.CustomerType;
 import com.portfolio.frauddecisionengine.domain.FraudEvaluationContext;
 import com.portfolio.frauddecisionengine.domain.ReasonCode;
 import com.portfolio.frauddecisionengine.domain.RuleConfiguration;
@@ -17,6 +18,7 @@ class FraudRulesTest {
     private final HighAmountRule highAmountRule = new HighAmountRule();
     private final RapidRepeatTransactionsRule rapidRepeatTransactionsRule = new RapidRepeatTransactionsRule();
     private final BlacklistedIpRule blacklistedIpRule = new BlacklistedIpRule();
+    private final MissingAtaDocumentationRule missingAtaDocumentationRule = new MissingAtaDocumentationRule();
 
     @Test
     void shouldTriggerHighAmountRule() {
@@ -57,6 +59,20 @@ class FraudRulesTest {
         assertThat(result.score()).isEqualTo(40);
     }
 
+    @Test
+    void shouldTriggerMissingAtaDocumentationRule() {
+        RuleResult result = missingAtaDocumentationRule.evaluate(
+                ataContext(Map.of("ATA_DOCUMENTATION", false)),
+                new RuleConfiguration(ReasonCode.MISSING_ATA_DOCUMENTATION, 1, true, 45, Map.of(
+                        "documentFlag", "ATA_DOCUMENTATION"
+                ))
+        );
+
+        assertThat(result.matched()).isTrue();
+        assertThat(result.reasonCode()).isEqualTo(ReasonCode.MISSING_ATA_DOCUMENTATION);
+        assertThat(result.score()).isEqualTo(45);
+    }
+
     private FraudEvaluationContext context(
             BigDecimal amount,
             boolean knownDevice,
@@ -73,11 +89,35 @@ class FraudRulesTest {
                         "WEB",
                         country,
                         "dev-1",
-                        "192.168.0.1"
+                        "192.168.0.1",
+                        CustomerType.STANDARD,
+                        Map.of()
                 ),
                 knownDevice,
                 blacklistedIp,
                 recentTransactionCount,
+                LocalDateTime.of(2026, 4, 15, 10, 22)
+        );
+    }
+
+    private FraudEvaluationContext ataContext(Map<String, Boolean> documentFlags) {
+        return new FraudEvaluationContext(
+                new TransactionData(
+                        "tx-ata-1",
+                        "user-ata",
+                        new BigDecimal("1500"),
+                        "ARS",
+                        "MERC-01",
+                        "WEB",
+                        "AR",
+                        "dev-ata",
+                        "192.168.0.2",
+                        CustomerType.ATA,
+                        documentFlags
+                ),
+                true,
+                false,
+                0,
                 LocalDateTime.of(2026, 4, 15, 10, 22)
         );
     }
