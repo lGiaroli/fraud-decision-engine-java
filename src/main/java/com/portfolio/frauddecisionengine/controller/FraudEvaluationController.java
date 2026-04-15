@@ -69,6 +69,11 @@ public class FraudEvaluationController {
         return ResponseEntity.ok(fraudEventQueryService.getByEventId(eventId));
     }
 
+    @GetMapping("/transactions/{transactionId}/latest-event")
+    public ResponseEntity<FraudEventResponse> getLatestTransactionEvent(@PathVariable String transactionId) {
+        return ResponseEntity.ok(fraudEventQueryService.getLatestTransactionEvent(transactionId));
+    }
+
     @GetMapping("/events")
     public ResponseEntity<FraudEventPageResponse> getEvents(
             @RequestParam(required = false) EventPublicationStatus status,

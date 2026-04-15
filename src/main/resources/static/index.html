@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Decision Engine | Modern SaaS Dashboard</title>
+    <meta name="description" content="Portfolio-ready local fraud decision engine with a modern SaaS dashboard, versioned decision flows, idempotent replay, and observability tooling.">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<div class="page-shell">
+    <header class="hero">
+        <div class="hero-copy">
+            <p class="eyebrow">Portfolio-ready fintech decisioning</p>
+            <h1>Fraud Decision Engine</h1>
+            <p class="hero-text">
+                A local-first transaction risk lab for evaluating payments, replaying duplicate requests safely,
+                inspecting decision flow behavior, and exploring audit and observability signals from one polished dashboard.
+            </p>
+            <div class="pill-row">
+                <span class="pill">Java 21</span>
+                <span class="pill">Spring Boot</span>
+                <span class="pill">Flyway</span>
+                <span class="pill">Micrometer</span>
+                <span class="pill">Outbox Ready</span>
+            </div>
+            <div class="hero-links">
+                <a class="hero-link" href="/api/v1/info" target="_blank" rel="noreferrer">API info</a>
+                <a class="hero-link" href="/actuator/health" target="_blank" rel="noreferrer">Health</a>
+                <a class="hero-link" href="/actuator/metrics" target="_blank" rel="noreferrer">Metrics</a>
+                <a class="hero-link" href="/h2-console" target="_blank" rel="noreferrer">H2 Console</a>
+            </div>
+        </div>
+
+        <aside class="hero-panel">
+            <div class="hero-panel-top">
+                <span class="panel-kicker">What this demo proves</span>
+                <div class="mini-badge-grid">
+                    <span>Rule engine</span>
+                    <span>Decision flow</span>
+                    <span>Idempotency</span>
+                    <span>Traceability</span>
+                    <span>Performance</span>
+                    <span>Outbox events</span>
+                </div>
+            </div>
+            <dl class="hero-stats">
+                <div>
+                    <dt>UI</dt>
+                    <dd>Static, local, zero build</dd>
+                </div>
+                <div>
+                    <dt>Storage</dt>
+                    <dd>H2 by default, PostgreSQL profile ready</dd>
+                </div>
+                <div>
+                    <dt>Testing</dt>
+                    <dd>Replay, conflict, ATA, velocity</dd>
+                </div>
+            </dl>
+        </aside>
+    </header>
+
+    <main class="dashboard-layout">
+        <section class="panel panel-form">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Decision Lab</p>
+                    <h2>Transaction Workbench</h2>
+                </div>
+                <button class="secondary-button" id="fresh-id-button" type="button">Fresh Tx ID</button>
+            </div>
+
+            <div class="preset-strip" id="preset-strip">
+                <button type="button" class="preset-button active" data-preset="clean">Clean Checkout</button>
+                <button type="button" class="preset-button" data-preset="review">New Device Review</button>
+                <button type="button" class="preset-button" data-preset="reject">Hard Reject</button>
+                <button type="button" class="preset-button" data-preset="ata">ATA Missing Docs</button>
+                <button type="button" class="preset-button" data-preset="velocity">Velocity Review</button>
+            </div>
+
+            <p class="scenario-note" id="scenario-note">
+                Known device, local country, small amount. This should stay safely below the review threshold.
+            </p>
+
+            <form id="evaluation-form" class="transaction-form">
+                <div class="form-grid">
+                    <label>
+                        <span>Transaction ID</span>
+                        <input id="transactionId" name="transactionId" required>
+                    </label>
+                    <label>
+                        <span>User ID</span>
+                        <input id="userId" name="userId" required>
+                    </label>
+                    <label>
+                        <span>Amount</span>
+                        <input id="amount" name="amount" type="number" min="0.01" step="0.01" required>
+                    </label>
+                    <label>
+                        <span>Currency</span>
+                        <input id="currency" name="currency" value="ARS" required>
+                    </label>
+                    <label>
+                        <span>Merchant ID</span>
+                        <input id="merchantId" name="merchantId" value="MERC-01" required>
+                    </label>
+                    <label>
+                        <span>Channel</span>
+                        <select id="channel" name="channel" required>
+                            <option value="WEB">WEB</option>
+                            <option value="APP">APP</option>
+                            <option value="POS">POS</option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>Country</span>
+                        <input id="country" name="country" value="AR" required>
+                    </label>
+                    <label>
+                        <span>Device ID</span>
+                        <input id="deviceId" name="deviceId" required>
+                    </label>
+                    <label>
+                        <span>IP Address</span>
+                        <input id="ipAddress" name="ipAddress" required>
+                    </label>
+                    <label>
+                        <span>Customer Type</span>
+                        <select id="customerType" name="customerType">
+                            <option value="STANDARD">STANDARD</option>
+                            <option value="ATA">ATA</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="advanced-card" id="document-panel">
+                    <div>
+                        <p class="advanced-title">Document Flags</p>
+                        <p class="advanced-text">
+                            ATA flows can branch into documentary checks before the shared fraud rules run.
+                        </p>
+                    </div>
+                    <label class="toggle-field">
+                        <input id="ataDocumentation" type="checkbox">
+                        <span>ATA documentation present</span>
+                    </label>
+                </div>
+
+                <div class="button-row">
+                    <button class="primary-button" id="evaluate-button" type="submit">Evaluate Transaction</button>
+                    <button class="secondary-button" id="velocity-button" type="button">Run Velocity Scenario</button>
+                    <button class="secondary-button" id="replay-button" type="button">Replay Same Payload</button>
+                    <button class="ghost-button" id="conflict-button" type="button">Trigger Conflict</button>
+                </div>
+            </form>
+
+            <div class="request-meta" id="request-meta">
+                Ready to execute the selected scenario.
+            </div>
+        </section>
+
+        <section class="panel panel-result">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Assessment</p>
+                    <h2>Decision & Audit Trail</h2>
+                </div>
+                <span class="live-badge" id="inspection-context">Waiting for an evaluation</span>
+            </div>
+
+            <div class="empty-state" id="result-empty">
+                Run a transaction to see the decision summary, triggered rules, event envelope, and flow trace.
+            </div>
+
+            <div id="result-content" hidden>
+                <div class="decision-hero">
+                    <div>
+                        <p class="section-label">Final Decision</p>
+                        <div class="decision-pill" id="decision-pill">APPROVE</div>
+                        <p class="decision-rationale" id="decision-rationale"></p>
+                    </div>
+                    <div class="score-card">
+                        <span>Risk score</span>
+                        <strong id="risk-score">0</strong>
+                        <div class="score-bar">
+                            <div id="score-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-grid">
+                    <article class="summary-card">
+                        <span>Transaction</span>
+                        <strong id="result-transaction-id">-</strong>
+                        <small id="result-evaluated-at">-</small>
+                    </article>
+                    <article class="summary-card">
+                        <span>Latency</span>
+                        <strong id="result-latency">-</strong>
+                        <small>measured end-to-end inside the service</small>
+                    </article>
+                    <article class="summary-card">
+                        <span>Config</span>
+                        <strong id="result-config">-</strong>
+                        <small id="result-flow">-</small>
+                    </article>
+                    <article class="summary-card">
+                        <span>Tracing</span>
+                        <strong id="result-correlation-id">-</strong>
+                        <small id="result-trace-id">-</small>
+                    </article>
+                </div>
+
+                <div class="detail-layout">
+                    <div class="detail-stack detail-stack-primary">
+                        <article class="detail-card">
+                            <div class="card-heading">
+                                <h3>Rule Evaluations</h3>
+                            </div>
+                            <div class="table-scroll">
+                                <table class="data-table compact-table">
+                                    <thead>
+                                    <tr>
+                                        <th>Rule</th>
+                                        <th>Matched</th>
+                                        <th>Weight</th>
+                                        <th>Score</th>
+                                        <th>Latency</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody id="rule-trace-body"></tbody>
+                                </table>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="detail-stack detail-stack-secondary">
+                        <article class="detail-card">
+                            <div class="card-heading">
+                                <h3>Triggered Reasons</h3>
+                            </div>
+                            <div class="chip-list" id="reasons-list"></div>
+                        </article>
+
+                        <article class="detail-card">
+                            <div class="card-heading">
+                                <h3>Stored Event</h3>
+                            </div>
+                            <div class="event-meta" id="event-meta"></div>
+                            <details class="json-details">
+                                <summary>Raw decision response</summary>
+                                <pre id="raw-response"></pre>
+                            </details>
+                            <details class="json-details">
+                                <summary>Raw outbox event</summary>
+                                <pre id="raw-event"></pre>
+                            </details>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel panel-trace">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Flow Analysis</p>
+                    <h2>Decision Flow Trace</h2>
+                </div>
+                <span class="live-badge">Branch path, rule sets, and final strategy</span>
+            </div>
+            <div class="trace-panel-body">
+                <div class="timeline" id="flow-trace-list"></div>
+            </div>
+        </section>
+
+        <section class="panel panel-observability">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Observability</p>
+                    <h2>Operational Snapshot</h2>
+                </div>
+                <button class="secondary-button" id="refresh-dashboard-button" type="button">Refresh Snapshot</button>
+            </div>
+
+            <div class="metric-grid">
+                <article class="metric-card">
+                    <span>Health</span>
+                    <strong id="health-status">-</strong>
+                    <small id="health-detail">Actuator status</small>
+                </article>
+                <article class="metric-card">
+                    <span>Recent p50</span>
+                    <strong id="latency-p50">-</strong>
+                    <small>stored decisions</small>
+                </article>
+                <article class="metric-card">
+                    <span>Recent p95</span>
+                    <strong id="latency-p95">-</strong>
+                    <small>stored decisions</small>
+                </article>
+                <article class="metric-card">
+                    <span>Recent p99</span>
+                    <strong id="latency-p99">-</strong>
+                    <small>stored decisions</small>
+                </article>
+                <article class="metric-card">
+                    <span>Decision Mix</span>
+                    <strong id="decision-mix">-</strong>
+                    <small>last page of results</small>
+                </article>
+                <article class="metric-card">
+                    <span>Slowest Rule</span>
+                    <strong id="slowest-rule">-</strong>
+                    <small id="slowest-rule-detail">from recent events</small>
+                </article>
+            </div>
+
+            <div class="insight-grid">
+                <article class="insight-card">
+                    <div class="card-heading">
+                        <h3>Most Triggered Rules</h3>
+                    </div>
+                    <div class="chip-list" id="top-rules"></div>
+                </article>
+                <article class="insight-card">
+                    <div class="card-heading">
+                        <h3>Quick Links</h3>
+                    </div>
+                    <div class="link-grid">
+                        <a href="/actuator/metrics/fraud.evaluation.duration" target="_blank" rel="noreferrer">Evaluation timer</a>
+                        <a href="/actuator/metrics/fraud.rule.duration" target="_blank" rel="noreferrer">Rule timers</a>
+                        <a href="/actuator/caches" target="_blank" rel="noreferrer">Cache view</a>
+                        <a href="/api/v1/fraud/configuration/active" target="_blank" rel="noreferrer">Active config JSON</a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="panel panel-decisions">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Persistence</p>
+                    <h2>Recent Decisions</h2>
+                </div>
+                <span class="live-badge" id="decisions-meta">Latest page</span>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>Transaction</th>
+                        <th>Decision</th>
+                        <th>Score</th>
+                        <th>Reasons</th>
+                        <th>Latency</th>
+                    </tr>
+                    </thead>
+                    <tbody id="decisions-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel panel-events">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Outbox</p>
+                    <h2>Recent Events</h2>
+                </div>
+                <span class="live-badge" id="events-meta">Envelope + payload</span>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>Event</th>
+                        <th>Transaction</th>
+                        <th>Status</th>
+                        <th>Type</th>
+                        <th>Attempts</th>
+                    </tr>
+                    </thead>
+                    <tbody id="events-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel panel-config">
+            <div class="panel-heading">
+                <div>
+                    <p class="section-label">Runtime Config</p>
+                    <h2>Active Rules & Flow</h2>
+                </div>
+                <button class="secondary-button" id="refresh-config-button" type="button">Refresh Config</button>
+            </div>
+
+            <div class="config-layout">
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Thresholds</h3>
+                    </div>
+                    <div class="threshold-grid">
+                        <div>
+                            <span>Review threshold</span>
+                            <strong id="review-threshold">-</strong>
+                        </div>
+                        <div>
+                            <span>Reject threshold</span>
+                            <strong id="reject-threshold">-</strong>
+                        </div>
+                        <div>
+                            <span>Configuration version</span>
+                            <strong id="config-version">-</strong>
+                        </div>
+                        <div>
+                            <span>Flow version</span>
+                            <strong id="config-flow-version">-</strong>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Rule Catalog</h3>
+                    </div>
+                    <div class="rule-grid" id="rule-grid"></div>
+                </article>
+
+                <article class="detail-card">
+                    <div class="card-heading">
+                        <h3>Decision Flow</h3>
+                    </div>
+                    <div class="flow-map" id="flow-map"></div>
+                </article>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

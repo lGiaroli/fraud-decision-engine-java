@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Fraud Decision Engine">
+    <defs>
+        <linearGradient id="fade" x1="0%" x2="100%" y1="0%" y2="100%">
+            <stop offset="0%" stop-color="#15233b"/>
+            <stop offset="100%" stop-color="#0d8b8f"/>
+        </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="18" fill="url(#fade)"/>
+    <path d="M16 18h21c7.7 0 13 4.4 13 11.4 0 4.9-2.8 8.4-7.4 10.1L50 47H37.6l-6.1-6.3h-5.1V47H16V18Zm10.4 8.4v7.5h9.8c2.5 0 3.9-1.4 3.9-3.8 0-2.3-1.4-3.7-3.9-3.7h-9.8Z" fill="#f8efe4"/>
+</svg>

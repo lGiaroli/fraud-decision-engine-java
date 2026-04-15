@@ -13,11 +13,17 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.portfolio.frauddecisionengine.application.service.FraudDecisionQueryService;
 import com.portfolio.frauddecisionengine.application.service.FraudEvaluationService;
 import com.portfolio.frauddecisionengine.application.service.FraudEventQueryService;
+import com.portfolio.frauddecisionengine.application.service.FraudConfigurationQueryService;
 import com.portfolio.frauddecisionengine.config.ApplicationConfig;
 import com.portfolio.frauddecisionengine.config.RequestTracingFilter;
 import com.portfolio.frauddecisionengine.domain.Decision;
 import com.portfolio.frauddecisionengine.domain.FraudAssessment;
 import com.portfolio.frauddecisionengine.domain.ReasonCode;
+import com.portfolio.frauddecisionengine.dto.ActiveFraudConfigurationResponse;
+import com.portfolio.frauddecisionengine.dto.DecisionFlowConditionResponse;
+import com.portfolio.frauddecisionengine.dto.DecisionFlowNodeResponse;
+import com.portfolio.frauddecisionengine.dto.DecisionFlowResponse;
+import com.portfolio.frauddecisionengine.dto.DecisionThresholdResponse;
 import com.portfolio.frauddecisionengine.dto.FraudDecisionResponse;
 import com.portfolio.frauddecisionengine.dto.FraudEventPageResponse;
 import com.portfolio.frauddecisionengine.dto.FraudEventResponse;
@@ -35,7 +41,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest({FraudEvaluationController.class, HomeController.class})
+@WebMvcTest({
+        FraudEvaluationController.class,
+        FraudConfigurationController.class,
+        HomeController.class,
+        UiController.class
+})
 @Import({FraudDecisionMapper.class, FraudEventMapper.class, ApplicationConfig.class, RequestTracingFilter.class})
 class FraudEvaluationControllerTest {
 
@@ -53,6 +64,9 @@ class FraudEvaluationControllerTest {
 
     @MockitoBean
     private FraudEventQueryService fraudEventQueryService;
+
+    @MockitoBean
+    private FraudConfigurationQueryService fraudConfigurationQueryService;
 
     @Test
     void shouldEvaluateTransaction() throws Exception {
@@ -166,6 +180,30 @@ class FraudEvaluationControllerTest {
     }
 
     @Test
+    void shouldReturnLatestTransactionEvent() throws Exception {
+        when(fraudEventQueryService.getLatestTransactionEvent("tx-1001"))
+                .thenReturn(new FraudEventResponse(
+                        "evt-1001",
+                        "TRANSACTION",
+                        "tx-1001",
+                        "TransactionEvaluatedV1",
+                        1,
+                        "PENDING",
+                        0,
+                        null,
+                        LocalDateTime.of(2026, 4, 15, 10, 22),
+                        null,
+                        LocalDateTime.of(2026, 4, 15, 10, 22),
+                        JsonNodeFactory.instance.objectNode()
+                ));
+
+        mockMvc.perform(get("/api/v1/fraud/transactions/tx-1001/latest-event"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventId").value("evt-1001"))
+                .andExpect(jsonPath("$.aggregateId").value("tx-1001"));
+    }
+
+    @Test
     void shouldListOutboxEventsFilteredByStatus() throws Exception {
         when(fraudEventQueryService.getAll(any(), any()))
                 .thenReturn(new FraudEventPageResponse(
@@ -213,12 +251,60 @@ class FraudEvaluationControllerTest {
     }
 
     @Test
-    void shouldExposeHomeEndpoint() throws Exception {
-        mockMvc.perform(get("/"))
+    void shouldExposeApiInfoEndpoint() throws Exception {
+        mockMvc.perform(get("/api/v1/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Fraud Decision Engine"))
                 .andExpect(jsonPath("$.endpoints.evaluateTransaction").value("POST /api/v1/fraud/evaluate"))
                 .andExpect(jsonPath("$.endpoints.listOutboxEvents").value("GET /api/v1/fraud/events?status=PENDING&page=0&size=20"));
+    }
+
+    @Test
+    void shouldExposeActiveConfiguration() throws Exception {
+        when(fraudConfigurationQueryService.getActiveConfiguration())
+                .thenReturn(new ActiveFraudConfigurationResponse(
+                        1,
+                        new DecisionThresholdResponse(40, 70),
+                        List.of(new com.portfolio.frauddecisionengine.dto.RuleConfigurationResponse(
+                                "HIGH_AMOUNT",
+                                true,
+                                30,
+                                java.util.Map.of("amountThreshold", "100000")
+                        )),
+                        new DecisionFlowResponse(
+                                "customer-segment-fraud-flow",
+                                1,
+                                "customer-segment-router",
+                                List.of(new DecisionFlowNodeResponse(
+                                        "customer-segment-router",
+                                        "BRANCH",
+                                        new DecisionFlowConditionResponse(
+                                                "CUSTOMER_TYPE_EQUALS",
+                                                "customerType",
+                                                "ATA"
+                                        ),
+                                        "ata-document-rules",
+                                        "base-risk-rules",
+                                        List.of(),
+                                        null,
+                                        null
+                                ))
+                        )
+                ));
+
+        mockMvc.perform(get("/api/v1/fraud/configuration/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configurationVersion").value(1))
+                .andExpect(jsonPath("$.thresholds.reviewThreshold").value(40))
+                .andExpect(jsonPath("$.rules[0].reasonCode").value("HIGH_AMOUNT"))
+                .andExpect(jsonPath("$.flow.flowId").value("customer-segment-fraud-flow"));
+    }
+
+    @Test
+    void shouldForwardRootToDashboard() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl("/index.html"));
     }
 
     @Test
