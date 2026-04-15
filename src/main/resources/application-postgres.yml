@@ -1,0 +1,22 @@
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${FRAUD_DB_URL:jdbc:postgresql://localhost:5432/fraud_decision_engine}
+    username: ${FRAUD_DB_USERNAME:fraud_user}
+    password: ${FRAUD_DB_PASSWORD:fraud_pass}
+    driver-class-name: org.postgresql.Driver
+  h2:
+    console:
+      enabled: false
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+logging:
+  structured:
+    ecs:
+      service:
+        environment: postgres

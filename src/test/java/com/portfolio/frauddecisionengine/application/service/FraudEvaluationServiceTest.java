@@ -3,6 +3,7 @@ package com.portfolio.frauddecisionengine.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ import com.portfolio.frauddecisionengine.repository.BlacklistedIpRepository;
 import com.portfolio.frauddecisionengine.repository.FraudDecisionRepository;
 import com.portfolio.frauddecisionengine.repository.KnownDeviceRepository;
 import com.portfolio.frauddecisionengine.repository.TransactionRepository;
+import com.portfolio.frauddecisionengine.repository.TransactionVelocityQueryRepository;
 import com.portfolio.frauddecisionengine.rules.BlacklistedIpRule;
 import com.portfolio.frauddecisionengine.rules.ForeignCountryRule;
 import com.portfolio.frauddecisionengine.rules.FraudRule;
@@ -69,6 +71,9 @@ class FraudEvaluationServiceTest {
 
     @Mock
     private FraudDecisionRepository fraudDecisionRepository;
+
+    @Mock
+    private TransactionVelocityQueryRepository transactionVelocityQueryRepository;
 
     @Mock
     private KnownDeviceRepository knownDeviceRepository;
@@ -120,6 +125,7 @@ class FraudEvaluationServiceTest {
         fraudEvaluationService = new FraudEvaluationService(
                 transactionRepository,
                 fraudDecisionRepository,
+                transactionVelocityQueryRepository,
                 new KnownDeviceLookupService(knownDeviceRepository),
                 new BlacklistedIpLookupService(blacklistedIpRepository),
                 new TransactionMapper(),
@@ -169,7 +175,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(1, 40, 70));
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-55", "dev-001")).thenReturn(true);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.10")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 
@@ -189,7 +195,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(1, 40, 70));
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-99", "dev-new")).thenReturn(false);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.11")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 
@@ -246,7 +252,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(1, 40, 70));
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-101", "dev-new")).thenReturn(false);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.15")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 
@@ -279,7 +285,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(1, 40, 70));
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-ata", "dev-ata")).thenReturn(true);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.25")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 
@@ -296,7 +302,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(configurationWithHighAmountDisabled());
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-88", "dev-001")).thenReturn(true);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.10")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 
@@ -313,7 +319,7 @@ class FraudEvaluationServiceTest {
         when(fraudConfigurationService.getActiveConfiguration()).thenReturn(defaultConfiguration(2, 50, 80));
         when(knownDeviceRepository.existsByUserIdAndDeviceId("user-101", "dev-new")).thenReturn(false);
         when(blacklistedIpRepository.existsByIpAddress("192.168.0.15")).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         FraudAssessment result = fraudEvaluationService.evaluate(request);
 

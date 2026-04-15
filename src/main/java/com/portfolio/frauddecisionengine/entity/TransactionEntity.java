@@ -10,7 +10,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -57,9 +56,8 @@ public class TransactionEntity {
     @Column(name = "customer_type", nullable = false, length = 32)
     private String customerType;
 
-    @Lob
     @Convert(converter = StringMapConverter.class)
-    @Column(name = "document_flags", nullable = false)
+    @Column(name = "document_flags", nullable = false, columnDefinition = "text")
     private Map<String, String> documentFlags;
 
     @Column(name = "request_hash", nullable = false, length = 64)

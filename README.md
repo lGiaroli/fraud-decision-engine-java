@@ -12,7 +12,8 @@ The project is intentionally built as a single application with zero paid or man
 - Versioned rule configuration stored in the database with weights, flags, and thresholds
 - Versioned decision flow configuration stored in the database, allowing customer-type branching without recompiling
 - Idempotent transaction handling with replay for duplicate requests using the same `transactionId`
-- H2 database persistence for transactions, decisions, events, known devices, and blacklisted IPs
+- Flyway-managed schema migrations instead of `hibernate.ddl-auto` schema mutation
+- H2 local persistence plus an optional PostgreSQL runtime profile
 - Versioned event persistence with `TransactionEvaluatedV1`
 - Local outbox table ready for async integration later
 - Global JSON error handling for validation, duplicates, not found, and unexpected failures
@@ -35,7 +36,9 @@ The project is intentionally built as a single application with zero paid or man
 - Spring Web
 - Spring Validation
 - Spring Data JPA
+- Flyway
 - H2 Database
+- PostgreSQL driver
 - Spring Boot Actuator
 - JUnit 5 + Mockito
 
@@ -76,7 +79,7 @@ flowchart LR
         EventService[FraudEventService / Outbox]
     end
 
-    subgraph H2[(H2 Database)]
+    subgraph Database[(H2 Local / PostgreSQL Profile)]
         TxTable[(transactions)]
         DecisionTable[(fraud_decisions)]
         EventTable[(fraud_events)]
@@ -85,6 +88,7 @@ flowchart LR
         RuleConfigs[(rule_configurations)]
         Thresholds[(decision_threshold_configurations)]
         FlowConfigs[(decision_flow_configurations)]
+        FlywayHistory[(flyway_schema_history)]
     end
 
     Client --> Controller
@@ -153,6 +157,16 @@ You can change behavior without touching Java code by editing seeded rows in the
 
 The H2 console is available at `http://localhost:8080/h2-console`.
 
+## Database Migrations
+
+The project now manages schema creation through Flyway migrations under `src/main/resources/db/migration`.
+
+- local H2 startup runs Flyway first and then Hibernate validates the mapped schema
+- `spring.jpa.hibernate.ddl-auto` is set to `validate`, not `update`
+- the baseline schema lives in `V1__baseline_schema.sql`
+
+This keeps local execution simple while moving the project closer to a production-safe database lifecycle.
+
 Decision thresholds:
 
 - `score >= configured rejectThreshold` -> `REJECT`
@@ -192,6 +206,20 @@ macOS / Linux:
 ```
 
 The application starts on `http://localhost:8080`.
+
+### PostgreSQL profile
+
+If you want to run against PostgreSQL locally:
+
+```powershell
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Environment variables used by the profile:
+
+- `FRAUD_DB_URL`
+- `FRAUD_DB_USERNAME`
+- `FRAUD_DB_PASSWORD`
 
 ### Run tests
 
@@ -425,7 +453,6 @@ Expected local end-to-end latency after warm-up on a typical developer laptop:
 
 The main latency drivers in the current monolith are:
 
-- the rapid repeat rule, because it requires a transactional count query over a recent time window
 - cold-cache configuration and lookup reads on the first requests
 - synchronous writes for `transactions`, `fraud_decisions`, and `fraud_events`
 - H2 + JPA overhead, which is convenient locally but not representative of a tuned production database
@@ -436,13 +463,14 @@ The main latency drivers in the current monolith are:
 - added local caching for high-frequency lookups
 - added per-rule timing so slow rules can be identified quickly
 - added per-phase timing to separate lookup, rule execution, and persistence costs
+- replaced the rapid repeat derived JPA count with a raw SQL query capped by threshold and ordered for composite-index use
 - kept the transactional outbox local and simple while preparing it for future async publication
 
 ### Optimization Ideas
 
 - replace the default cache manager with Caffeine if cache pressure grows
 - move outbox publication fully async while keeping the transactional write local
-- profile the rapid repeat query against PostgreSQL and revisit indexing with real data volume
+- validate the rapid repeat query with `EXPLAIN ANALYZE` against PostgreSQL and revisit indexing with real data volume
 - consider pre-aggregated velocity counters if the repeat-transaction rule becomes dominant
 - batch or defer non-critical persistence work if end-to-end latency becomes the main goal
 
@@ -522,7 +550,7 @@ Event query endpoints:
 - Rules are controlled by versioned database configuration, so thresholds, weights, and enablement can change without editing Java code.
 - The flow layer is controlled by a versioned JSON definition stored in the database, so customer routing can evolve without recompiling the application.
 - DTOs are separated from entities to keep the HTTP contract independent from persistence.
-- H2 is used to keep the project fully free and runnable out of the box.
+- H2 remains the zero-friction local runtime, but the schema is now versioned through Flyway and a PostgreSQL profile is available.
 - Events are stored in the database as a simple outbox instead of using Kafka or RabbitMQ to keep the first version intentionally simple.
 - The event envelope is stable and versioned so a publisher can later push the exact same payload to Kafka, RabbitMQ, webhooks, or another async transport.
 
@@ -531,7 +559,9 @@ Event query endpoints:
 - Monolith over microservices:
   chosen to keep local setup simple, reduce infrastructure noise, and focus the portfolio value on backend design rather than platform complexity.
 - H2 over PostgreSQL:
-  chosen for zero-friction local execution, but it hides some production realities around indexing, query plans, and connection behavior.
+  chosen as the default local runtime for zero-friction execution, while PostgreSQL is exposed as an optional profile for more realistic validation.
+- Flyway over `ddl-auto`:
+  chosen so schema evolution is explicit, reviewable, and safe to promote across environments.
 - Database outbox over message broker:
   chosen to preserve event traceability and future async-readiness without introducing Kafka or RabbitMQ in the first version.
 - In-memory locking over distributed idempotency coordination:
@@ -547,13 +577,13 @@ Event query endpoints:
 - Decision overrides and manual review workflow
 - Idempotency keys and stronger concurrency handling
 - OpenAPI documentation
-- PostgreSQL profile for more production-like local testing
+- Liquibase alternative or more granular migration strategy if the schema lifecycle becomes more complex
 - Container packaging with Docker Compose if needed
 - OpenTelemetry tracing export for external observability backends
 
 ## What I'd Do Next In Production
 
-- Replace H2 with PostgreSQL and validate indexes, query plans, and migration scripts with Flyway or Liquibase.
+- Run the service on PostgreSQL by default, keep Flyway migrations as the schema contract, and validate the rapid repeat query plan with production-like data volume.
 - Move outbox publication to a background publisher and wire it to Kafka, SNS/SQS, or another event transport while keeping the transactional write local.
 - Add stronger idempotency guarantees for multi-instance deployments, likely backed by the database or Redis rather than in-memory locks.
 - Introduce authentication, authorization, and rate limiting around public endpoints.

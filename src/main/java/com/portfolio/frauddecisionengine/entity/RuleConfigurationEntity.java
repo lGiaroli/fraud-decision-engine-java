@@ -7,7 +7,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -35,9 +34,8 @@ public class RuleConfigurationEntity {
     @Column(nullable = false)
     private int weight;
 
-    @Lob
     @Convert(converter = StringMapConverter.class)
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private Map<String, String> parameters;
 
     @Column(name = "created_at", nullable = false)

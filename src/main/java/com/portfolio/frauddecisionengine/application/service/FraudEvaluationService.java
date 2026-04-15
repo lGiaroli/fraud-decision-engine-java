@@ -21,6 +21,7 @@ import com.portfolio.frauddecisionengine.mapper.FraudDecisionMapper;
 import com.portfolio.frauddecisionengine.mapper.TransactionMapper;
 import com.portfolio.frauddecisionengine.repository.FraudDecisionRepository;
 import com.portfolio.frauddecisionengine.repository.TransactionRepository;
+import com.portfolio.frauddecisionengine.repository.TransactionVelocityQueryRepository;
 import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Duration;
@@ -33,6 +34,7 @@ public class FraudEvaluationService {
 
     private final TransactionRepository transactionRepository;
     private final FraudDecisionRepository fraudDecisionRepository;
+    private final TransactionVelocityQueryRepository transactionVelocityQueryRepository;
     private final KnownDeviceLookupService knownDeviceLookupService;
     private final BlacklistedIpLookupService blacklistedIpLookupService;
     private final TransactionMapper transactionMapper;
@@ -51,6 +53,7 @@ public class FraudEvaluationService {
     public FraudEvaluationService(
             TransactionRepository transactionRepository,
             FraudDecisionRepository fraudDecisionRepository,
+            TransactionVelocityQueryRepository transactionVelocityQueryRepository,
             KnownDeviceLookupService knownDeviceLookupService,
             BlacklistedIpLookupService blacklistedIpLookupService,
             TransactionMapper transactionMapper,
@@ -67,6 +70,7 @@ public class FraudEvaluationService {
             Clock clock) {
         this.transactionRepository = transactionRepository;
         this.fraudDecisionRepository = fraudDecisionRepository;
+        this.transactionVelocityQueryRepository = transactionVelocityQueryRepository;
         this.knownDeviceLookupService = knownDeviceLookupService;
         this.blacklistedIpLookupService = blacklistedIpLookupService;
         this.transactionMapper = transactionMapper;
@@ -224,8 +228,13 @@ public class FraudEvaluationService {
         return activeConfiguration.findRule(ReasonCode.RAPID_REPEAT_TRANSACTIONS)
                 .filter(RuleConfiguration::enabled)
                 .map(configuration -> {
+                    int transactionCountThreshold = configuration.intParameter("transactionCountThreshold", 3);
                     LocalDateTime cutoff = evaluatedAt.minusMinutes(configuration.intParameter("lookbackMinutes", 5));
-                    return transactionRepository.countByUserIdAndCreatedAtAfter(transaction.userId(), cutoff);
+                    return transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(
+                            transaction.userId(),
+                            cutoff,
+                            transactionCountThreshold
+                    );
                 })
                 .orElse(0L);
     }

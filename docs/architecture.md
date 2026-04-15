@@ -17,7 +17,7 @@ flowchart LR
         EventService[FraudEventService / Outbox]
     end
 
-    subgraph H2[(H2 Database)]
+    subgraph Database[(H2 Local / PostgreSQL Profile)]
         TxTable[(transactions)]
         DecisionTable[(fraud_decisions)]
         EventTable[(fraud_events)]
@@ -26,6 +26,7 @@ flowchart LR
         RuleConfigs[(rule_configurations)]
         Thresholds[(decision_threshold_configurations)]
         FlowConfigs[(decision_flow_configurations)]
+        FlywayHistory[(flyway_schema_history)]
     end
 
     Client --> Controller
@@ -54,6 +55,8 @@ flowchart LR
 - HTTP input is isolated in the controller layer.
 - The evaluation service orchestrates the full decision flow but keeps flow traversal and rule logic delegated to dedicated components.
 - Decision routing is now driven by a versioned JSON flow definition stored in `decision_flow_configurations`.
+- Schema lifecycle is managed by Flyway migrations, while Hibernate runs in validation mode.
 - High-frequency reads such as active configuration, known device lookups, and blacklisted IP lookups use local in-memory caching.
+- The rapid repeat rule now uses a native SQL query capped by threshold to keep the hot path closer to index-friendly database access.
 - All evaluations persist traceability, decision output, and a versioned outbox event for future asynchronous publication.
 - Actuator and Micrometer expose operational signals such as end-to-end latency, phase latency, per-rule timing, and per-flow node execution counts.

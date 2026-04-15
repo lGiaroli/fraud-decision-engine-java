@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
@@ -30,8 +29,7 @@ public class DecisionFlowConfigurationEntity {
     @Column(nullable = false)
     private boolean active;
 
-    @Lob
-    @Column(name = "definition_json", nullable = false)
+    @Column(name = "definition_json", nullable = false, columnDefinition = "text")
     private String definitionJson;
 
     @Column(name = "created_at", nullable = false)

@@ -2,6 +2,7 @@ package com.portfolio.frauddecisionengine.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +32,7 @@ import com.portfolio.frauddecisionengine.repository.BlacklistedIpRepository;
 import com.portfolio.frauddecisionengine.repository.FraudDecisionRepository;
 import com.portfolio.frauddecisionengine.repository.KnownDeviceRepository;
 import com.portfolio.frauddecisionengine.repository.TransactionRepository;
+import com.portfolio.frauddecisionengine.repository.TransactionVelocityQueryRepository;
 import com.portfolio.frauddecisionengine.rules.BlacklistedIpRule;
 import com.portfolio.frauddecisionengine.rules.ForeignCountryRule;
 import com.portfolio.frauddecisionengine.rules.FraudRule;
@@ -62,6 +64,9 @@ class FraudEvaluationBenchmarkTest {
 
     @Mock
     private FraudDecisionRepository fraudDecisionRepository;
+
+    @Mock
+    private TransactionVelocityQueryRepository transactionVelocityQueryRepository;
 
     @Mock
     private KnownDeviceRepository knownDeviceRepository;
@@ -105,6 +110,7 @@ class FraudEvaluationBenchmarkTest {
         FraudEvaluationService service = new FraudEvaluationService(
                 transactionRepository,
                 fraudDecisionRepository,
+                transactionVelocityQueryRepository,
                 new KnownDeviceLookupService(knownDeviceRepository),
                 new BlacklistedIpLookupService(blacklistedIpRepository),
                 new TransactionMapper(),
@@ -147,7 +153,7 @@ class FraudEvaluationBenchmarkTest {
         when(decisionFlowConfigurationService.getActiveFlow()).thenReturn(defaultDecisionFlow());
         when(knownDeviceRepository.existsByUserIdAndDeviceId(any(), any())).thenReturn(true);
         when(blacklistedIpRepository.existsByIpAddress(any())).thenReturn(false);
-        when(transactionRepository.countByUserIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(transactionVelocityQueryRepository.countRecentTransactionsUpToLimit(any(), any(), anyInt())).thenReturn(0L);
 
         for (int i = 0; i < warmupIterations; i++) {
             service.evaluate(request(i, "warmup"));
