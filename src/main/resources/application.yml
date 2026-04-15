@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: fraud-decision-engine
+  datasource:
+    url: jdbc:h2:mem:frauddb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,caches
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    com.portfolio.frauddecisionengine: INFO
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        name: ${spring.application.name}
+        version: 0.0.1-SNAPSHOT
+        environment: local
+
+info:
+  app:
+    name: Fraud Decision Engine
+    description: Local-first fraud evaluation backend for portfolio projects
+    version: 0.0.1-SNAPSHOT
+
+fraud:
+  performance:
+    slow-rule-threshold-ms: 5
+    slow-evaluation-threshold-ms: 25
